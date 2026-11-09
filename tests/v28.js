@@ -1,0 +1,32 @@
+'use strict';const assert=require('node:assert/strict'),fs=require('fs'),path=require('path'),{spawn,spawnSync}=require('child_process'),{randomUUID}=require('crypto'),Database=require('better-sqlite3');
+const root=path.resolve(__dirname,'..'),file=path.join(root,'.cache','v28.sqlite');fs.mkdirSync(path.dirname(file),{recursive:true});for(const x of [file,file+'-wal',file+'-shm'])try{fs.unlinkSync(x)}catch{}
+const env={...process.env,PORT:'3104',PUBLIC_URL:'http://127.0.0.1:3104',TRUST_PROXY:'0',NODE_ENV:'test',REQUIRE_DEPOSIT:'1',SIGNUP_BONUS:'2000',ALLOW_PHONE_SIGNUP:'1',DB_PATH:file};const setup=spawnSync(process.execPath,['manage.js','admin','+923000000001','TestAdminPassword_42!'],{cwd:root,env,encoding:'utf8'});assert.equal(setup.status,0,setup.stderr);let server,db;const cookies={};let checks=0;
+async function api(pathname,body,who='p',key=randomUUID()){const r=await fetch('http://127.0.0.1:3104'+pathname,{method:body?'POST':'GET',headers:{...(cookies[who]?{Cookie:cookies[who]}:{}),...(body?{'Content-Type':'application/json','X-Velvet-Client':'pilot','X-Request-ID':key}:{})},body:body?JSON.stringify(body):undefined});const set=r.headers.get('set-cookie');if(set)cookies[who]=set.split(';')[0];const d=await r.json();return {status:r.status,...d};}
+const ok=(v,msg)=>{assert(v,msg);checks++};
+(async()=>{server=spawn(process.execPath,['server.js'],{cwd:root,env,stdio:['ignore','pipe','pipe']});await new Promise((resolve,reject)=>{server.stdout.on('data',b=>{if(b.toString().includes('listening'))resolve()});server.on('error',reject);server.on('exit',code=>reject(Error('server exited '+code)))});db=new Database(file);
+await api('/api/login',{phone:'+923000000001',password:'TestAdminPassword_42!'},'admin');
+let da=await api('/api/assets',null,'admin');ok(da.status===200&&da.v&&typeof da.v==='object','asset version list is served');
+const D1='c0ffee00c0ffee00c0ffee00c0ffee01',D2='c0ffee00c0ffee00c0ffee00c0ffee02';
+const g=await api('/api/guest',{accepted:true,device:D1},'a');ok(g.status===201,'quick play account');const uid=g.user.uid;
+ok(g.user.balance===2000&&g.user.can_play===0,'starter coins but not allowed to play yet');
+let d=await api('/api/play',{game:'plinko',bet:100,risk:'medium'},'a');ok(d.status===402&&d.code==='deposit_required'&&/first deposit/i.test(d.error),'betting before the first deposit is refused with a deposit-required code');
+d=await api('/api/me',null,'a');ok(d.user.balance===2000,'nothing was taken from the wallet');
+d=await api('/api/play',{game:'dragon',bet:10},'a');ok(d.status===402,'slots are gated too');
+d=await api('/api/table/trio/bet',{bets:[{spot:'ante',amount:100}]},'a');ok(d.status===402||d.status===400,'table bet is not accepted without a deposit (got '+d.status+')');
+const row=db.prepare('SELECT id FROM users WHERE uid=?').get(uid);
+d=await api('/api/admin/grant',{userId:row.id,amount:5000,reason:'Automated isolated test allowance'},'admin');ok(d.status===200,'admin grant');
+d=await api('/api/play',{game:'plinko',bet:100,risk:'medium'},'a');ok(d.status===402,'an admin grant does not unlock play');
+d=await api('/api/password/show',null,'a');ok(d.status===200&&d.password===g.password,'the card can show the password the server made');
+const old=g.password;d=await api('/api/password/new',{},'a');ok(d.status===404,'players cannot make a new password themselves (Customer Service only)');d=await api('/api/admin/reset-password',{userId:row.id,password:'CsNewPass_77x',reason:'Customer service reset test'},'admin');ok(d.status===200,'customer service resets the password');const np='CsNewPass_77x';
+d=await api('/api/login',{id:String(uid),password:old},'b');ok(d.status===401,'old password stops working');
+d=await api('/api/login',{id:String(uid),password:np},'b');ok(d.status===200,'new password works');
+d=await api('/api/password/show',null,'b');ok(d.password===np,'card shows the new password');
+await api('/api/login',{id:String(uid),password:np},'a');
+const r=spawnSync(process.execPath,['manage.js','allow-play',String(uid)],{cwd:root,env,encoding:'utf8'});ok(r.status===0,'manage allow-play');
+d=await api('/api/play',{game:'plinko',bet:100,risk:'medium'},'a');ok(d.status===200||d.status===201,'once allowed the same bet is accepted (got '+d.status+')');
+const g2=await api('/api/guest',{accepted:true,device:D2},'c');d=await api('/api/play',{game:'plinko',bet:100,risk:'medium'},'c');ok(d.status===402,'a second new player is gated');
+spawnSync(process.execPath,['manage.js','deposit-gate','off'],{cwd:root,env,encoding:'utf8'});
+d=await api('/api/play',{game:'plinko',bet:100,risk:'medium'},'c');ok(d.status===200||d.status===201,'gate can be switched off by the operator');
+spawnSync(process.execPath,['manage.js','deposit-gate','on'],{cwd:root,env,encoding:'utf8'});
+console.log('PASS '+checks+' v28 checks: first-deposit gate, card password, operator switches.');
+})().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>{db?.close();server?.kill('SIGTERM')});

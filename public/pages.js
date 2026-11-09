@@ -1,0 +1,586 @@
+'use strict';
+/* Member pages: Member Center, Wallet (deposit / withdraw), bank accounts, security, profile,
+   Agent (invite), Rewards, records, side drawer, big-win bar and the "not enough VC" prompt.
+   No payment is processed here: deposits and withdrawals are checked and sent by the administrator. */
+(()=>{
+const native=!!window.VelvetNative;
+const STATUS={pending:['WAITING','pending'],approved:['APPROVED','ok'],rejected:['REJECTED','bad'],cancelled:['CANCELLED','off']};
+const METHOD={easypaisa:'Easypaisa',jazzcash:'JazzCash',bank:'Bank account'};
+const when=t=>new Date(t).toLocaleString(undefined,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+const day=t=>new Date(t).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'});
+const short=v=>v>=1000&&v%1000===0?(v/1000)+'K':fmt(v);
+const initial=()=>String((me.name||'P').trim()[0]||'P').toUpperCase();
+const lv=l=>'lv'+Math.min(10,l);
+const sgn=n=>(n>0?'+':n<0?'−':'')+fmt(Math.abs(n));
+const cls=n=>n>0?'plus':n<0?'minus':'';
+let stack=[],levels=[],W=null,tab='deposit',sel={amt:0,acc:0},busyBtn=false;
+
+function screen(){let s=$('#page-screen');if(!s){s=document.createElement('section');s.id='page-screen';s.className='hidden';s.setAttribute('aria-label','Member pages');$('#app').appendChild(s)}return s}
+function frame(title,sub,body,opt={}){
+  return `<div class="g-head pg-head"><button class="icon-btn" id="pg-back" aria-label="Back">‹</button><div class="g-title"><b>${title}</b>${sub?`<small>${sub}</small>`:''}</div>${opt.right||'<span style="width:40px"></span>'}</div><div class="ac-scroll" id="pg-scroll">${body}</div>`;
+}
+const copyText=async(t,msg)=>{try{await navigator.clipboard.writeText(t);toast(msg)}catch{toast(t)}};
+const keepFocusRender=(fn)=>{const y=$('#pg-scroll')?.scrollTop||0;fn();const e=$('#pg-scroll');if(e)e.scrollTop=y};
+
+/* ---------- page stack ---------- */
+const NAVOF={wallet:'wallet-nav',agent:'agent-nav'};
+function setNav(id){$$('#bottomnav button').forEach(b=>b.classList.toggle('on',b.id===id))}
+function show(){
+  const s=screen();s.classList.remove('hidden');document.body.classList.add('in-page');$('#lobby').classList.add('hidden');$('#bottomnav').classList.remove('hidden');
+}
+async function go(name,arg,replace){
+  if(!me||me.role!=='player')return;
+  if(name==='member'){closeDrawer();return window.openProfilePopup&&openProfilePopup()}
+  if(name==='rewards'){closeDrawer();return window.openPromo&&openPromo('checkin')}
+  if(current){if(typeof leaveGame==='function')leaveGame();if(current){toast('Finish your round first.');return}}
+  closeDrawer();
+  if(replace&&stack.length)stack[stack.length-1]={name,arg};
+  else if(!replace&&stack.length&&stack[stack.length-1].name===name&&stack[stack.length-1].arg===arg){}
+  else{
+    /* tab pages replace each other; sub pages stack */
+    if(NAVOF[name])stack=[{name,arg}];else stack.push({name,arg});
+  }
+  show();await render();
+}
+function back(){
+  if(stack.length>1){stack.pop();render();return}
+  home();
+}
+function home(){
+  stack=[];document.body.classList.remove('in-chat');const s=$('#page-screen');if(s)s.classList.add('hidden');
+  document.body.classList.remove('in-page');$('#lobby').classList.remove('hidden');setNav('home-nav');window.scrollTo(0,0);
+}
+window.closePage=()=>{if(!$('#page-screen')||$('#page-screen').classList.contains('hidden'))return false;home();return true};
+window.openWallet=t=>{tab=t||'deposit';sel={amt:0,acc:0};return go('wallet')};
+window.openMember=()=>window.openProfilePopup&&openProfilePopup();
+const PAGES={};
+async function render(){
+  const cur=stack[stack.length-1];if(!cur)return;
+  document.body.classList.toggle('in-chat',cur.name==='chat');if(cur.name!=='chat')clearInterval(typeof chatTimer==='undefined'?0:chatTimer);const sc=screen();setNav(NAVOF[cur.name]||(stack[0]&&NAVOF[stack[0].name])||'');
+  const p=PAGES[cur.name];
+  sc.innerHTML=frame('Loading…','','<div class="pg-load"><i></i></div>');$('#pg-back').onclick=back;
+  try{await p(sc,cur.arg)}catch(e){if(e.status===401){location.reload();return}sc.innerHTML=frame('Something went wrong','',`<div class="ac-card"><p>${esc(e.message||'Could not load this page.')}</p><button class="btn-gold wide" id="pg-retry">TRY AGAIN</button></div>`);$('#pg-back').onclick=back;$('#pg-retry').onclick=render}
+  if(sc.querySelector('#pg-back'))sc.querySelector('#pg-back').onclick=back;
+}
+const paint=(sc,html)=>{sc.innerHTML=html;$('#pg-back').onclick=back};
+async function loadMe(){const d=await api('/api/me');me=d.user;if(d.safety){window.SAFE=d.safety}levels=d.levels||[];bonuses=d.bonuses;window.onMe&&window.onMe();return d}
+async function loadWallet(){W=await api('/api/wallet');if(me){me.balance=W.balance;me.commission=W.commission;me.has_tx=W.hasTx;showBal(me.balance)}return W}
+
+/* ---------- sign out ---------- */
+async function logout(){if(busy){toast('Wait for the current action to finish.');return}try{await api('/api/logout',{});kvSet('velvet-auto','0');location.reload()}catch(e){toast(e.message)}}
+/* ---------- Wallet ---------- */
+const wagerBox=w=>{const pct=w.target?Math.min(100,Math.round(w.wagered/w.target*100)):100;return `<div class="wg-box"><div class="wg-top"><b>WAGER</b><span>${w.left>0?`<em>${fmt(w.left)} VC left to play</em>`:'<em class="ok">Completed ✓</em>'}</span></div><div class="lvl-bar"><i style="width:${pct}%"></i></div><small>Target ${fmt(w.target)} · Played ${fmt(w.wagered)}</small></div>`};
+const reqRow=r=>{const [t,c]=STATUS[r.status]||[r.status,'off'];return `<div class="wl-req"><div><b>${r.kind==='deposit'?'Deposit':r.source==='commission'?'Commission withdrawal':'Withdrawal'} ${fmt(r.amount)} VC</b><small>${when(r.created)}</small>${r.details?`<small class="wl-d">${esc(r.details)}</small>`:''}${r.note?`<small class="wl-note">Admin: ${esc(r.note)}</small>`:''}</div><span class="st ${c}">${t}</span>${r.status==='pending'?`<button class="wl-cancel" data-cancel="${r.id}">CANCEL</button>`:''}</div>`};
+PAGES.wallet=async sc=>{
+  await loadWallet();const c=W.config;
+  const acc=W.accounts;if(!acc.find(a=>a.id===sel.acc))sel.acc=acc[0]?.id||0;
+  const pending=W.requests.filter(r=>r.status==='pending');
+  let pane='';
+  if(tab==='deposit')pane=`<section class="ac-card"><h3>HOW TO DEPOSIT</h3><p class="wl-info">${esc(c.pay_info)}</p>
+    <form id="dep-form" novalidate><label>AMOUNT (VC)<input id="dep-amt" inputmode="numeric" autocomplete="off" maxlength="9" placeholder="${fmt(c.dep_min)} – ${fmt(c.dep_max)}"></label>
+    <div class="wl-chips">${[500,1000,2000,5000,10000].filter(v=>v>=c.dep_min&&v<=c.dep_max).map(v=>`<button type="button" class="wl-chip" data-amt="${v}">${short(v)}</button>`).join('')}</div>
+    <label>PAYMENT REFERENCE<input id="dep-ref" maxlength="120" autocomplete="off" placeholder="Transaction ID or sender number"></label>
+    <div class="form-error" id="dep-err" role="alert"></div><button class="btn-gold wide" id="dep-go" type="submit">SUBMIT DEPOSIT REQUEST</button></form>
+    <p class="muted small">Your VC arrives after the administrator checks your payment. A first deposit of ${fmt(c.ref_min_dep||500)}+ VC makes you a valid member for whoever invited you. Limits: ${fmt(c.dep_min)} – ${fmt(c.dep_max)} VC.</p></section>`;
+  else{
+    const needTx=!W.hasTx;
+    pane=`${wagerBox(W.wager)}<section class="ac-card"><h3>WITHDRAW VC</h3><p class="wl-info">${esc(c.wd_info)}</p>
+    ${W.free?`<p class="muted small">Refer &amp; Earn commission / bonus you can withdraw any time: <b>${fmt(W.free)} VC</b></p>`:''}
+    <label class="wl-l">PAY TO</label>
+    ${acc.length?`<div class="acc-list">${acc.map(a=>`<button type="button" class="acc-card ${a.id===sel.acc?'on':''}" data-acc="${a.id}"><i>${a.method==='bank'?'🏦':'📱'}</i><span><b>${METHOD[a.method]}${a.bank?' · '+esc(a.bank):''}</b><small>${esc(a.title)} · ${esc(a.number)}</small>${holdLeft(a)}</span><em></em></button>`).join('')}</div>`
+      :`<div class="wl-info">No payout account linked yet. Link Easypaisa, JazzCash or a bank account so the administrator knows where to send your money.</div>`}
+    <button type="button" class="btn-outline mini" id="wd-link">${acc.length?'＋ MANAGE ACCOUNTS':'＋ LINK AN ACCOUNT'}</button>
+    <label class="wl-l">SELECT AMOUNT (VC)</label>
+    <div class="amt-grid">${c.wd_options.map(v=>`<button type="button" class="amt ${v===sel.amt?'on':''}" data-wamt="${v}" ${v>W.balance?'disabled':''}>${fmt(v)}</button>`).join('')}</div>
+    ${needTx?`<div class="wl-info">Set a transaction password first. You need it for every withdrawal.</div><button type="button" class="btn-gold wide" id="wd-settx">SET TRANSACTION PASSWORD</button>`
+    :`<form id="wd-form" novalidate><label>TRANSACTION PASSWORD<input id="wd-tx" type="password" autocomplete="off" maxlength="32" placeholder="Your transaction password"></label>
+    <div class="form-error" id="wd-err" role="alert"></div><button class="btn-gold wide" id="wd-go" type="submit" ${sel.amt&&sel.acc?'':'disabled'}>${sel.amt?`WITHDRAW ${fmt(sel.amt)} VC`:'SELECT AN AMOUNT'}</button></form>`}
+    <p class="muted small">Limit: ${W.limits.wd.daily} withdrawals per day (${W.limits.wd.used} used today). Commission has its own withdrawal page in Refer &amp; Earn.</p><p class="muted small">The VC is held when you submit and returns if the request is rejected or cancelled. Only one active round may be open when you withdraw.</p></section>`;
+  }
+  paint(sc,frame('Wallet',`BALANCE ${fmt(W.balance)} VC`,`<div class="wl-tabs"><button data-tab="deposit" class="${tab==='deposit'?'on':''}">Deposit</button><button data-tab="withdraw" class="${tab==='withdraw'?'on':''}">Withdraw${pending.some(r=>r.kind==='withdraw')?' <i>•</i>':''}</button></div>${pane}
+    <section class="ac-card"><h3>RECENT REQUESTS</h3>${W.requests.length?W.requests.slice(0,8).map(reqRow).join(''):'<p class="muted">No requests yet.</p>'}<button class="btn-outline mini" id="wl-more">ALL RECORDS ›</button></section>`));
+  wireWallet();
+};
+function wireWallet(){
+  $$('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;sel.amt=0;render()});
+  $('#wl-more').onclick=()=>go('records',tab==='deposit'?'deposit':'withdraw');
+  $$('[data-cancel]').forEach(b=>b.onclick=async()=>{b.disabled=true;try{const d=await api('/api/wallet/cancel',{id:+b.dataset.cancel},crypto.randomUUID());setBalance(d.balance);toast('Request cancelled');render()}catch(e){toast(e.message);b.disabled=false}});
+  $$('[data-amt]').forEach(b=>b.onclick=()=>{$('#dep-amt').value=b.dataset.amt;sfx.click()});
+  if($('#dep-form'))$('#dep-form').onsubmit=async e=>{e.preventDefault();const err=$('#dep-err');err.textContent='';const amount=Number(String($('#dep-amt').value).replace(/,/g,''));
+    if(!Number.isInteger(amount)||amount<=0){err.textContent='Enter a whole number of VC.';return}
+    const b=$('#dep-go');b.disabled=true;
+    try{await api('/api/wallet/deposit',{amount,reference:$('#dep-ref').value.trim()},crypto.randomUUID());toast('Deposit request sent. The administrator will check it.');render()}catch(x){err.textContent=x.message;b.disabled=false}};
+  $$('[data-acc]').forEach(b=>b.onclick=()=>{sel.acc=+b.dataset.acc;sfx.click();keepFocusRender(()=>PAGES.wallet($('#page-screen')))});
+  $$('[data-wamt]').forEach(b=>b.onclick=()=>{sel.amt=+b.dataset.wamt;sfx.click();$$('[data-wamt]').forEach(x=>x.classList.toggle('on',x===b));const g=$('#wd-go');if(g){g.disabled=!sel.acc;g.textContent='WITHDRAW '+fmt(sel.amt)+' VC'}});
+  if($('#wd-link'))$('#wd-link').onclick=()=>go('bank');
+  if($('#wd-settx'))$('#wd-settx').onclick=()=>go('security');
+  if($('#wd-form'))$('#wd-form').onsubmit=async e=>{e.preventDefault();const err=$('#wd-err');err.textContent='';
+    if(!sel.acc){err.textContent='Link and select a payout account.';return}if(!sel.amt){err.textContent='Select an amount.';return}
+    const txpw=$('#wd-tx').value;if(!txpw){err.textContent='Enter your transaction password.';return}
+    const b=$('#wd-go');b.disabled=true;
+    try{const d=await api('/api/wallet/withdraw',{amount:sel.amt,accountId:sel.acc,txpw},crypto.randomUUID());setBalance(d.balance);sel.amt=0;toast('Withdrawal request sent. The administrator will pay your account.');render()}
+    catch(x){err.textContent=x.message;b.disabled=false}};
+}
+
+/* ---------- Bank accounts ---------- */
+let newMethod='easypaisa';
+const holdLeft=a=>{const h=(W.config.hold_hours||0)*3600000,left=a.created+h-Date.now();return h&&left>0?`<small class="bk-hold">⏳ Ready for withdrawals in ${left>3600000?Math.ceil(left/3600000)+' h':Math.ceil(left/60000)+' min'}</small>`:''};
+PAGES.bank=async sc=>{
+  await loadMe();await loadWallet();const acc=W.accounts,needTx=!W.hasTx;
+  paint(sc,frame('Bank Accounts','EASYPAISA · JAZZCASH · BANK',`
+  <section class="ac-card"><h3>LINKED ACCOUNTS (${acc.length}/3)</h3>
+    ${acc.length?`<div class="acc-list">${acc.map(a=>`<div class="acc-card static"><i>${a.method==='bank'?'🏦':'📱'}</i><span><b>${METHOD[a.method]}${a.bank?' · '+esc(a.bank):''}</b><small>${esc(a.title)} · ${esc(a.number)}</small></span><button class="wl-cancel" data-del="${a.id}">REQUEST REMOVAL</button></div>`).join('')}</div>`:'<p class="muted">No account linked yet. Withdrawals are paid only to a linked account.</p>'}
+    ${acc.length?'<p class="muted small">For your safety only Support can remove a linked account (ID check). Tap REQUEST REMOVAL.</p>':''}
+  </section>
+  ${window.SAFE&&window.SAFE.configured&&!window.SAFE.verified?`<section class="ac-card"><h3>VERIFY YOUR EMAIL FIRST</h3><p class="muted">To link a payout account and withdraw, verify your email with a 6-digit code. It is free and takes a minute.</p><button class="btn-gold wide" id="bk-verify">VERIFY EMAIL</button></section>`:needTx?`<section class="ac-card"><h3>TRANSACTION PASSWORD NEEDED</h3><p class="muted">Set a transaction password to link accounts and to withdraw.</p><button class="btn-gold wide" id="bk-settx">SET TRANSACTION PASSWORD</button></section>`
+  :acc.length>=3?`<section class="ac-card"><p class="muted">You have linked the maximum of 3 accounts. Remove one to add another.</p></section>`
+  :`<section class="ac-card"><h3>LINK A NEW ACCOUNT</h3>
+    <div class="acc-methods">${Object.entries(METHOD).map(([k,v])=>`<button type="button" class="${k===newMethod?'on':''}" data-m="${k}"><i>${k==='bank'?'🏦':'📱'}</i>${v}</button>`).join('')}</div>
+    <form id="ac-form" novalidate><label>ACCOUNT HOLDER NAME<input id="ac-title" maxlength="40" autocomplete="off" placeholder="Name on the account"></label>
+    ${newMethod==='bank'?`<label>BANK NAME<input id="ac-bank" maxlength="40" autocomplete="off" placeholder="e.g. HBL, Meezan"></label><label>ACCOUNT NUMBER / IBAN<input id="ac-num" maxlength="40" autocomplete="off" placeholder="Account number or IBAN"></label>`
+    :`<label>${METHOD[newMethod].toUpperCase()} MOBILE NUMBER<input id="ac-num" inputmode="tel" maxlength="16" autocomplete="off" placeholder="03001234567"></label>`}
+    <label>ID CARD (CNIC) NUMBER · 13 DIGITS<input id="ac-cnic" inputmode="numeric" maxlength="15" autocomplete="off" placeholder="3520112345671"></label><p class="muted small" style="margin:4px 0 0">One ID card can be linked to one game account only. It is stored encrypted and only used to protect your money.</p>
+    <label>TRANSACTION PASSWORD<input id="ac-tx" type="password" autocomplete="off" maxlength="32"></label>
+    <div class="form-error" id="ac-err" role="alert"></div><button class="btn-gold wide" id="ac-go" type="submit">LINK ACCOUNT</button></form></section>`}
+  <p class="muted small center">Double-check the number. Money is sent only to the account you select when you withdraw.</p>`));
+  if($('#bk-settx'))$('#bk-settx').onclick=()=>go('security');if($('#bk-verify'))$('#bk-verify').onclick=()=>go('verify');
+  $$('[data-m]').forEach(b=>b.onclick=()=>{newMethod=b.dataset.m;render()});
+  $$('[data-del]').forEach(b=>b.onclick=async()=>{sfx.click();b.disabled=true;try{const r=await api('/api/support/open',{category:'remove_account'},crypto.randomUUID());go('chat',r.id)}catch(e){toast(e.message);b.disabled=false}});
+  if($('#ac-form'))$('#ac-form').onsubmit=async e=>{e.preventDefault();const err=$('#ac-err');err.textContent='';const b=$('#ac-go');b.disabled=true;
+    try{const body={method:newMethod,title:$('#ac-title').value.trim(),number:$('#ac-num').value,cnic:$('#ac-cnic').value,txpw:$('#ac-tx').value};if(newMethod==='bank')body.bank=$('#ac-bank').value.trim();
+      await api('/api/accounts/add',body,crypto.randomUUID());toast('Account linked');render()}catch(x){err.textContent=x.message;b.disabled=false}};
+};
+
+/* ---------- Security ---------- */
+PAGES.security=async sc=>{
+  await loadWallet();const has=W.hasTx;
+  paint(sc,frame('Security Center','PASSWORDS',`
+  <section class="ac-card"><h3>TRANSACTION PASSWORD ${has?'<span class="st ok">SET</span>':'<span class="st bad">NOT SET</span>'}</h3>
+    <p class="muted small">Needed to link accounts and to withdraw. Use something different from your login password (6–32 characters).</p>
+    ${has?`<form id="tx-form" novalidate><label>CURRENT TRANSACTION PASSWORD<input id="tx-cur" type="password" autocomplete="off" maxlength="32"></label>
+      <label>NEW TRANSACTION PASSWORD<input id="tx-new" type="password" autocomplete="off" maxlength="32"></label>
+      <label>REPEAT NEW<input id="tx-new2" type="password" autocomplete="off" maxlength="32"></label>
+      <div class="form-error" id="tx-err" role="alert"></div><button class="btn-gold wide" id="tx-go" type="submit">CHANGE TRANSACTION PASSWORD</button></form>
+      <p class="muted small">Forgot it? Ask the administrator to reset it.</p>`
+    :`<form id="tx-form" novalidate><label>LOGIN PASSWORD (to confirm it is you)<input id="tx-login" type="password" autocomplete="current-password" maxlength="128"></label>
+      <label>NEW TRANSACTION PASSWORD<input id="tx-new" type="password" autocomplete="off" maxlength="32"></label>
+      <label>REPEAT<input id="tx-new2" type="password" autocomplete="off" maxlength="32"></label>
+      <div class="form-error" id="tx-err" role="alert"></div><button class="btn-gold wide" id="tx-go" type="submit">SET TRANSACTION PASSWORD</button></form>`}
+  </section>
+  <section class="ac-card"><h3>LOGIN PASSWORD</h3>
+    <form id="pw-form" novalidate><label>CURRENT PASSWORD<input id="pw-cur" type="password" autocomplete="current-password" maxlength="128"></label>
+    <label>NEW PASSWORD (10+ CHARACTERS)<input id="pw-new" type="password" autocomplete="new-password" maxlength="128"></label>
+    <label>REPEAT NEW PASSWORD<input id="pw-new2" type="password" autocomplete="new-password" maxlength="128"></label>
+    <div class="form-error" id="pw-err" role="alert"></div><button class="btn-outline wide" id="pw-save" type="submit">UPDATE PASSWORD</button></form>
+    <p class="muted small">Other devices are signed out when the password changes. If you forget it, ask the administrator for a temporary password.</p></section>`));
+  $('#tx-form').onsubmit=async e=>{e.preventDefault();const err=$('#tx-err');err.textContent='';const a=$('#tx-new').value,b=$('#tx-new2').value;
+    if(a.length<6||a.length>32){err.textContent='Use 6–32 characters.';return}if(a!==b){err.textContent='The two passwords do not match.';return}
+    const btn=$('#tx-go');btn.disabled=true;
+    try{if(has)await api('/api/txpw/change',{current:$('#tx-cur').value,password:a});else await api('/api/txpw/set',{login:$('#tx-login').value,password:a});toast(has?'Transaction password changed':'Transaction password set');me.has_tx=true;render()}
+    catch(x){err.textContent=x.message;btn.disabled=false}};
+  $('#pw-form').onsubmit=async e=>{e.preventDefault();const err=$('#pw-err');err.textContent='';const cur=$('#pw-cur').value,a=$('#pw-new').value,b=$('#pw-new2').value;
+    if(!cur||!a){err.textContent='Fill in your current and new password.';return}if(a.length<10){err.textContent='The new password needs at least 10 characters.';return}if(a!==b){err.textContent='The two new passwords do not match.';return}
+    const btn=$('#pw-save');btn.disabled=true;
+    try{await api('/api/password',{current:cur,next:a});$('#pw-cur').value=$('#pw-new').value=$('#pw-new2').value='';{const dv=window.deviceLogin&&deviceLogin();if(dv&&me&&String(dv.id)===String(me.uid))setDeviceLogin({id:dv.id,pw:a});toast('Password updated · other devices signed out')}}catch(x){err.textContent=x.message}finally{btn.disabled=false}};
+};
+
+/* ---------- Refer & Earn (side tabs: Commission · Members · How To Earn · Ranking · Templates · Withdraw) ---------- */
+const inviteUrl=A=>(A.shareUrl||location.origin).replace(/\/+$/,'')+'/r/'+A.code;
+let rfTab='commission',rfSub='bet',rfMem='all',rfTpl=0,rfAcc=0,rfAmt=0;
+const RF_TABS=[['commission','Commission','💰'],['members','Members','👥'],['how','How To Earn','🎯'],['ranking','Ranking','🏆'],['templates','Templates','✉️'],['withdraw','Withdraw','💸']];
+const hourLabel=b=>{const d=new Date(b);return d.toLocaleDateString(undefined,{day:'2-digit',month:'short'})+' '+String(d.getHours()).padStart(2,'0')+':00'};
+const money=n=>fmt(Math.round(n));
+const tplText=(A,i)=>{const url=inviteUrl(A);return [
+  `Come and play Velvet Royale with me! Join with my link: ${url}`,
+  `I am playing Velvet Royale, a virtual-coin card and arcade game app. Sign up with my invite code ${A.code} here: ${url}  (18+ only, play responsibly)`,
+  `Velvet Royale: 32 virtual-coin games, no real-money promises. Use my link to join: ${url}`][i]};
+function rfMembers(A){
+  const list=A.members.filter(m=>rfMem==='all'||(rfMem==='valid'&&m.valid)||(rfMem==='active'&&m.active));
+  return `<div class="rf-kpis"><div><small>INVITED</small><b>${A.total}</b></div><div><small>VALID (DEPOSITED)</small><b>${A.valid}</b></div><div><small>ACTIVE TODAY</small><b>${A.activeNow}</b></div></div>
+  <div class="rf-chips">${[['all','All'],['valid','Valid'],['active','Active (7 days)']].map(([k,n])=>`<button data-rfmem="${k}" class="${k===rfMem?'on':''}">${n}</button>`).join('')}</div>
+  ${list.length?`<div class="rf-tbl"><div class="rf-tr rf-th"><span>UID</span><span>Email / phone</span><span>Status</span><span>Joined</span><span>Last online</span><span>Deposited</span></div>${list.map(m=>`<div class="rf-tr"><span>${m.uid}</span><span>${esc(m.phone)}</span><span class="${m.active?'ok':'off'}">${m.active?'Active':'Not active'}${m.valid?' · valid':''}</span><span>${day(m.joined)}</span><span>${day(m.last)}</span><span>${fmt(m.deposited)}</span></div>`).join('')}</div>`:'<p class="muted center">Nobody here yet. Share your invite link.</p>'}`;
+}
+function rfCommission(A){
+  const subs=[['bet','Bet Commission'],['day','Date Commission'],['dep','Deposit Commission']];
+  let tbl='';
+  if(rfSub==='bet')tbl=A.hours.length?`<div class="rf-tbl"><div class="rf-tr rf-th r4"><span>Time</span><span>Bet amount</span><span>Active bettors</span><span>Bet commission</span></div>${A.hours.map(h=>`<div class="rf-tr r4"><span>${hourLabel(h.bucket)}</span><span>${fmt(h.bet)}</span><span>${h.bettors}</span><span class="gold">${fmt(h.commission)}</span></div>`).join('')}</div>`:'<p class="muted center">No bets from your members yet. Commission is counted hourly on friends who have deposited.</p>';
+  if(rfSub==='day')tbl=A.days.length?`<div class="rf-tbl"><div class="rf-tr rf-th r4"><span>Date</span><span>Team bets</span><span>Bet commission</span><span>Deposit commission</span></div>${A.days.map(h=>`<div class="rf-tr r4"><span>${h.date}</span><span>${fmt(h.bet)}</span><span>${fmt(h.betCom)}</span><span class="gold">${fmt(h.depCom)}</span></div>`).join('')}</div>`:'<p class="muted center">Nothing earned in the last 30 days.</p>';
+  if(rfSub==='dep')tbl=A.history.length?`<div class="rf-tbl"><div class="rf-tr rf-th r4"><span>Time</span><span>Member</span><span>Deposit</span><span>Commission</span></div>${A.history.map(h=>`<div class="rf-tr r4"><span>${when(h.created)}</span><span>${esc(h.name)}</span><span>${fmt(h.deposit_amount)}</span><span class="gold">+${fmt(h.amount)}</span></div>`).join('')}</div>`:'<p class="muted center">You earn '+A.percent+'% each time a friend’s deposit is approved.</p>';
+  return `<div class="rf-kpis"><div><small>TODAY EARNED</small><b class="gold">${fmt(A.today.commission)}</b></div><div><small>TEAM BETS TODAY</small><b>${fmt(A.today.bet)}</b></div><div><small>TOTAL EARNED</small><b>${fmt(A.earned)}</b></div><div><small>COMMISSION BALANCE</small><b class="gold">${fmt(A.stored)}</b></div></div>
+  <div class="rf-act"><button class="btn-gold" id="rf-gowd">WITHDRAW COMMISSION ›</button></div>
+  <div class="rf-subs">${subs.map(([k,n])=>`<button data-rfsub="${k}" class="${k===rfSub?'on':''}">${n}</button>`).join('')}</div>${tbl}`;
+}
+function rfHow(A){return `<div class="rf-banner"><b>REFER &amp; EARN</b><span>${A.percent}% on every deposit · ${A.betPercent}% of every bet</span></div>
+  <div class="ag-steps"><div><i>1</i><b>Share</b><small>Send your link</small></div><div><i>2</i><b>Friend joins</b><small>Signs up &amp; deposits ${fmt(A.minDeposit)}+</small></div><div><i>3</i><b>You earn</b><small>On every deposit and bet</small></div></div>
+  <div class="rf-rules"><p><b>Deposit commission:</b> ${A.percent}% of <u>every</u> approved deposit of ${fmt(A.minDeposit)}+ VC from a friend you invited, not only the first one.</p>
+  <p><b>Bet commission:</b> ${A.betPercent}% of everything a friend stakes, counted hourly. It starts after the friend’s first approved deposit.</p>
+  <p><b>Withdraw:</b> ${fmt(A.limits.cwd.min)}–${fmt(A.limits.cwd.max)} VC per request, up to ${A.limits.cwd.daily} requests a day, with no wager. This is separate from the game-wallet limit.</p>
+  <p class="muted small">Fair use: self-referral, duplicate accounts and farming bonuses are not allowed. We check before paying, and affected commission can be removed.</p></div>`}
+function rfRanking(A){return `<div class="rf-kpis"><div><small>MY RANK TODAY</small><b class="gold">${(A.ranking.find(r=>r.me)||{}).rank||'—'}</b></div><div><small>MY COMMISSION TODAY</small><b>${fmt(A.myToday)}</b></div></div>
+  ${A.ranking.length?`<div class="rf-tbl"><div class="rf-tr rf-th r3"><span>Rank</span><span>Player</span><span>Commission today</span></div>${A.ranking.map(r=>`<div class="rf-tr r3 ${r.me?'me':''}"><span>${r.rank<=3?['🥇','🥈','🥉'][r.rank-1]:r.rank}</span><span>${esc(r.who)}${r.me?' (you)':''}</span><span class="gold">${fmt(r.amount)}</span></div>`).join('')}</div>`:'<p class="muted center">Nobody has earned commission yet today. Real numbers only: the list resets every day (Pakistan time).</p>'}`}
+function rfTemplates(A){const url=inviteUrl(A);return `<div class="rf-tpl"><div class="rf-phone"><div class="rf-card"><b>VELVET ROYALE</b><span>32 virtual-coin games</span><em>Invite code ${A.code}</em></div><p>${esc(tplText(A,rfTpl))}</p></div>
+  <div class="rf-tplr"><div class="rf-chips">${['Friendly','Detailed','Short'].map((n,i)=>`<button data-rftpl="${i}" class="${i===rfTpl?'on':''}">${n}</button>`).join('')}</div>
+  <div class="ag-link" id="ag-link">${esc(url)}</div><div class="btn-row"><button class="btn-outline" id="ag-copy">⧉ COPY MESSAGE</button><button class="btn-gold" id="ag-share">➤ SHARE</button></div>
+  <p class="muted small">Messages are honest invitations: no fake winnings or earnings claims. 18+ only.${native?'':' Friends can also use the link to download the Android app.'}</p></div></div>`}
+function rfWithdraw(A){
+  const L=A.limits.cwd,left=L.daily-L.used,okAmt=n=>n>=L.min&&n<=L.max&&n<=A.stored,can=A.stored>=L.min&&left>0;
+  const accs=A.accounts;if(!accs.find(a=>a.id===rfAcc))rfAcc=accs[0]?.id||0;
+  const chips=[1000,2000,5000,10000].filter(v=>v>=L.min&&v<=L.max);
+  const why=!A.hasTx?'Set a transaction password first.':!accs.length?'Link a payout account first.':left<=0?`Daily limit reached (${L.daily} per day). Try again tomorrow.`:A.stored<L.min?`Minimum is ${fmt(L.min)} VC and your commission balance is ${fmt(A.stored)}.`:'';
+  return `<div class="rf-kpis"><div><small>COMMISSION BALANCE</small><b class="gold">${fmt(A.stored)}</b></div><div><small>PER REQUEST</small><b>${fmt(L.min)}–${fmt(L.max)}</b></div><div><small>TODAY</small><b>${L.used}/${L.daily}</b></div></div>
+  <div class="rf-two"><div>
+  <label class="wl-l">PAY TO</label>${accs.length?`<div class="acc-list">${accs.map(a=>`<button type="button" class="acc-card ${a.id===rfAcc?'on':''}" data-rfacc="${a.id}"><i>${a.method==='bank'?'🏦':'📱'}</i><span><b>${METHOD[a.method]}${a.bank?' · '+esc(a.bank):''}</b><small>${esc(a.title)} · ${esc(a.number)}</small>${holdLeft(a)}</span><em></em></button>`).join('')}</div>`:''}
+  <button type="button" class="btn-outline mini" id="rf-link">${accs.length?'＋ MANAGE ACCOUNTS':'＋ LINK AN ACCOUNT'}</button></div>
+  <div><label class="wl-l">AMOUNT (VC)</label><div class="wl-chips">${chips.map(v=>`<button type="button" class="wl-chip ${v===rfAmt?'on':''}" data-rfamt="${v}" ${okAmt(v)?'':'disabled'}>${short(v)}</button>`).join('')}</div>
+  <input id="rf-amt" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="${fmt(L.min)} – ${fmt(L.max)}" value="${rfAmt||''}">
+  ${A.hasTx?`<label class="wl-l">TRANSACTION PASSWORD</label><input id="rf-tx" type="password" autocomplete="off" maxlength="32" placeholder="Your transaction password">`:'<button type="button" class="btn-gold wide" id="rf-settx">SET TRANSACTION PASSWORD</button>'}
+  <div class="form-error" id="rf-err" role="alert"></div>
+  <button class="btn-gold wide" id="rf-go" ${can&&accs.length&&A.hasTx?'':'disabled'}>${can?'WITHDRAW COMMISSION':'WITHDRAW'}</button>
+  ${why?`<p class="rf-why">${esc(why)}</p>`:''}</div></div>
+  ${A.requests.length?`<h4 class="rf-h">COMMISSION WITHDRAWALS</h4>${A.requests.slice(0,8).map(reqRow).join('')}`:''}`}
+PAGES.agent=async sc=>{
+  const [A]=await Promise.all([api('/api/agent'),loadWallet()]);await loadMe();const url=inviteUrl(A);
+  const body={commission:rfCommission,members:rfMembers,how:rfHow,ranking:rfRanking,templates:rfTemplates,withdraw:rfWithdraw}[rfTab](A);
+  paint(sc,frame('Refer & Earn','INVITE FRIENDS · EARN COMMISSION',`<div class="rf"><nav class="rf-tabs" aria-label="Refer and earn sections">${RF_TABS.map(([k,n,i])=>`<button data-rftab="${k}" class="${k===rfTab?'on':''}"><i>${i}</i>${n}</button>`).join('')}</nav><div class="rf-body">${body}</div></div>`));
+  const re=()=>keepFocusRender(()=>PAGES.agent($('#page-screen')));
+  $$('[data-rftab]').forEach(b=>b.onclick=()=>{rfTab=b.dataset.rftab;sfx.click();render()});
+  $$('[data-rfsub]').forEach(b=>b.onclick=()=>{rfSub=b.dataset.rfsub;re()});
+  $$('[data-rfmem]').forEach(b=>b.onclick=()=>{rfMem=b.dataset.rfmem;re()});
+  $$('[data-rftpl]').forEach(b=>b.onclick=()=>{rfTpl=+b.dataset.rftpl;re()});
+  $$('[data-rfacc]').forEach(b=>b.onclick=()=>{rfAcc=+b.dataset.rfacc;re()});
+  $$('[data-cancel]').forEach(b=>b.onclick=async()=>{b.disabled=true;try{await api('/api/wallet/cancel',{id:+b.dataset.cancel},crypto.randomUUID());toast('Request cancelled. Commission returned.');render()}catch(e){toast(e.message);b.disabled=false}});
+  if($('#ag-copy')){const text=tplText(A,rfTpl);$('#ag-copy').onclick=()=>copyText(text,'Invite message copied');$('#ag-link').onclick=()=>copyText(url,'Invite link copied');
+    $('#ag-share').onclick=async()=>{if(window.VelvetNative?.share){try{VelvetNative.share(text);return}catch{}}
+      if(navigator.share){try{await navigator.share({title:'Velvet Royale',text,url});return}catch(e){if(e.name==='AbortError')return}}copyText(text,'Invite message copied')}}
+  if($('#rf-gowd'))$('#rf-gowd').onclick=()=>{rfTab='withdraw';render()};
+  if($('#rf-link'))$('#rf-link').onclick=()=>go('bank');if($('#rf-settx'))$('#rf-settx').onclick=()=>go('security');
+  $$('[data-rfamt]').forEach(b=>b.onclick=()=>{rfAmt=+b.dataset.rfamt;$('#rf-amt').value=rfAmt;$$('[data-rfamt]').forEach(x=>x.classList.toggle('on',x===b))});
+  if($('#rf-amt'))$('#rf-amt').oninput=e=>{rfAmt=Number(String(e.target.value).replace(/\D/g,''))||0;$$('[data-rfamt]').forEach(x=>x.classList.toggle('on',+x.dataset.rfamt===rfAmt))};
+  if($('#rf-go'))$('#rf-go').onclick=async e=>{const err=$('#rf-err');err.textContent='';const L=A.limits.cwd;
+    if(!rfAcc){err.textContent='Link and select a payout account.';return}
+    if(!rfAmt||rfAmt<L.min||rfAmt>L.max){err.textContent='Enter an amount from '+fmt(L.min)+' to '+fmt(L.max)+' VC.';return}
+    if(rfAmt>A.stored){err.textContent='Your commission balance is '+fmt(A.stored)+' VC.';return}
+    const txpw=$('#rf-tx').value;if(!txpw){err.textContent='Enter your transaction password.';return}
+    const b=e.currentTarget;b.disabled=true;
+    try{await api('/api/agent/withdraw',{amount:rfAmt,accountId:rfAcc,txpw},crypto.randomUUID());rfAmt=0;toast('Withdrawal request sent. The administrator will pay your account.');render()}catch(x){err.textContent=x.message;b.disabled=false}};
+};
+
+/* ---------- Rewards ---------- */
+
+/* ---------- Leaderboard ---------- */
+let bdPeriod='day',bdGame='all';
+PAGES.board=async sc=>{
+  const d=await api('/api/leaderboard?period='+bdPeriod+'&game='+bdGame);
+  const P=[['day','Today'],['week','7 days'],['month','30 days']],G=[['all','All games'],['slots','Slots']];
+  const medal=i=>['🥇','🥈','🥉'][i]||'#'+(i+1);
+  paint(sc,frame('Leaderboard','TOP PLAYERS BY NET WINNINGS',`<div class="rec-chips">${P.map(p=>`<button data-bp="${p[0]}" class="${p[0]===bdPeriod?'on':''}">${p[1]}</button>`).join('')}</div><div class="rec-chips">${G.map(p=>`<button data-bg="${p[0]}" class="${p[0]===bdGame?'on':''}">${p[1]}</button>`).join('')}</div>
+  ${d.prizes?`<section class="ac-card"><h3>PRIZES</h3><p class="small">${esc(d.prizes)}</p></section>`:''}
+  <section class="ac-card bd-list"><h3>NET WINNINGS (WIN − STAKE)</h3>${d.top.length?d.top.map((t,i)=>`<div class="bd-row ${t.me?'me':''}"><span class="bd-rank">${medal(i)}</span><span class="bd-who">${esc(t.who)}${t.me?' <em>you</em>':''}</span><span class="bd-net"><span class="coin">V</span>${fmt(t.net)}</span></div>`).join(''):'<p class="muted small">No winners yet in this period. Play a few rounds to take the first place.</p>'}
+  ${d.me?`<p class="small gold">Your rank: #${d.me.rank} · ${fmt(d.me.net)} VC</p>`:'<p class="muted small">You are not in the top 25 for this period yet.</p>'}</section>
+  <p class="muted small">Names are partly hidden. Only wins above stakes count. Virtual coins, for fun.</p>`));
+  $$('[data-bp]').forEach(b=>b.onclick=()=>{bdPeriod=b.dataset.bp;render()});$$('[data-bg]').forEach(b=>b.onclick=()=>{bdGame=b.dataset.bg;render()});
+};
+
+/* ---------- Records ---------- */
+const REC=[['bets','Bets'],['pnl','Profit/Loss'],['deposit','Deposits'],['withdraw','Withdrawals'],['ledger','Transactions']];
+const KIND={deposit:'Deposit approved',withdraw_hold:'Withdrawal requested',withdraw_refund:'Withdrawal returned',commission:'Commission moved',admin_grant:'Added by administrator',bonus:'Bonus',signup:'Welcome bonus',bet:'Bet',win:'Win',round:'Round'};
+PAGES.records=async(sc,kind='bets')=>{
+  const chips=`<div class="rec-chips">${REC.map(([k,n])=>`<button data-rec="${k}" class="${k===kind?'on':''}">${n}</button>`).join('')}</div>`;
+  let body='',more=null;
+  if(kind==='bets'){const d=await api('/api/records/bets');body=betRows(d.rows);more=d.more?{k:'bets',before:d.rows.at(-1).created}:null}
+  else if(kind==='ledger'){const d=await api('/api/records/ledger');body=ledRows(d.rows);more=d.more?{k:'ledger',before:d.rows.at(-1).id}:null}
+  else if(kind==='pnl'){const d=await api('/api/records/pnl?tz='+(-new Date().getTimezoneOffset()));body=pnl(d)}
+  else{await loadWallet();const rows=W.requests.filter(r=>r.kind===kind);body=rows.length?`<div class="ac-card">${rows.map(reqRow).join('')}</div>`:'<div class="ac-card"><p class="muted">Nothing here yet.</p></div>'}
+  paint(sc,frame(REC.find(r=>r[0]===kind)[1]+' Record','',chips+`<div id="rec-body">${body}</div>${more?'<button class="btn-outline wide" id="rec-more" style="margin-top:12px">LOAD MORE</button>':''}`));
+  $$('[data-rec]').forEach(b=>b.onclick=()=>go('records',b.dataset.rec,true));
+  $$('[data-cancel]').forEach(b=>b.onclick=async()=>{b.disabled=true;try{const d=await api('/api/wallet/cancel',{id:+b.dataset.cancel},crypto.randomUUID());setBalance(d.balance);toast('Request cancelled');render()}catch(e){toast(e.message);b.disabled=false}});
+  if(more)$('#rec-more').onclick=async e=>{const btn=e.currentTarget;btn.disabled=true;try{
+    const d=await api('/api/records/'+more.k+'?before='+more.before);const h=document.createElement('div');h.innerHTML=more.k==='bets'?betRows(d.rows,true):ledRows(d.rows,true);$('#rec-body .rec-list').append(...h.children);
+    if(d.more){more.before=more.k==='bets'?d.rows.at(-1).created:d.rows.at(-1).id;btn.disabled=false}else btn.remove()}catch(x){toast(x.message);btn.disabled=false}};
+};
+function betRows(rows,bare){
+  if(!rows.length&&!bare)return '<div class="ac-card"><p class="muted">No bets yet. Pick a game and play!</p></div>';
+  const items=rows.map(r=>{const net=r.status==='done'?r.payout-r.bet:0;return `<div class="rec-row"><div><b>${esc(r.name)}</b><small>${when(r.created)} · <code>${esc(String(r.id).slice(0,8))}</code></small></div><div class="rec-n"><small>BET ${fmt(r.bet)}</small><b class="${cls(net)}">${r.status==='done'?sgn(net):'IN PLAY'}</b></div></div>`}).join('');
+  return bare?items:`<div class="ac-card rec-list">${items}</div>`;
+}
+function ledRows(rows,bare){
+  if(!rows.length&&!bare)return '<div class="ac-card"><p class="muted">No transactions yet.</p></div>';
+  const items=rows.map(r=>`<div class="rec-row"><div><b>${esc(r.reason||KIND[r.kind]||r.kind)}</b><small>${when(r.created)}</small></div><div class="rec-n"><b class="${cls(r.delta)}">${sgn(r.delta)}</b><small>BAL ${fmt(r.balance)}</small></div></div>`).join('');
+  return bare?items:`<div class="ac-card rec-list">${items}</div>`;
+}
+function pnl(d){
+  const t=d.total;
+  return `<div class="ag-stats"><div><small>ROUNDS</small><b>${fmt(t.rounds)}</b></div><div><small>TOTAL BET</small><b>${fmt(t.wagered)}</b></div><div><small>TOTAL RETURNED</small><b>${fmt(t.returned)}</b></div><div><small>NET</small><b class="${cls(t.net)}">${sgn(t.net)}</b></div></div>
+  <section class="ac-card"><h3>BY GAME (LAST 30 DAYS)</h3>${d.games.length?d.games.map(g=>`<div class="rec-row"><div><b>${esc(g.name)}</b><small>${fmt(g.rounds)} rounds · bet ${fmt(g.wagered)}</small></div><div class="rec-n"><b class="${cls(g.net)}">${sgn(g.net)}</b></div></div>`).join(''):'<p class="muted">No rounds yet.</p>'}</section>
+  <section class="ac-card"><h3>BY DAY</h3>${d.days.length?d.days.map(g=>`<div class="rec-row"><div><b>${esc(g.day)}</b><small>${fmt(g.rounds)} rounds · bet ${fmt(g.wagered)}</small></div><div class="rec-n"><b class="${cls(g.net)}">${sgn(g.net)}</b></div></div>`).join(''):'<p class="muted">No rounds yet.</p>'}</section>`;
+}
+
+/* ---------- side drawer ---------- */
+function drawer(){let d=$('#drawer');if(!d){d=document.createElement('div');d.id='drawer';d.className='drawer hidden';
+  d.innerHTML=`<div class="dr-bg"></div><aside class="dr-panel"><div class="dr-head"><span class="brand-mark">V</span><div><b>VELVET ROYALE</b><small id="dr-who"></small></div></div><nav id="dr-nav"></nav></aside>`;$('#app').appendChild(d);d.querySelector('.dr-bg').onclick=closeDrawer}return d}
+function openDrawer(){
+  if(!me||me.role!=='player')return;const d=drawer();
+  const items=[['🏦','Bank Accounts',()=>go('bank')],['🏅','Leaderboard',()=>go('board')],['🔒','Security',()=>go('security')],['⚙️','Settings',()=>window.openSettings&&openSettings()],['❓','How To Play',()=>help()],...(native?[]:[['📲','Download App',()=>{location.href='/app.apk'}]]),['🚪','Sign Out',()=>logout()]];
+  $('#dr-who').textContent=me.name+' · UID '+me.uid;
+  $('#dr-nav').innerHTML=items.map((it,i)=>`<button data-d="${i}"><i>${it[0]}</i>${it[1]}</button>`).join('');
+  $$('#dr-nav button').forEach(b=>b.onclick=()=>{sfx.click();closeDrawer();items[+b.dataset.d][2]()});
+  d.classList.remove('hidden');requestAnimationFrame(()=>d.classList.add('open'));
+}
+function closeDrawer(){const d=$('#drawer');if(!d)return;d.classList.remove('open');setTimeout(()=>{if(!d.classList.contains('open'))d.classList.add('hidden')},220)}
+window.closeDrawer=closeDrawer;
+
+/* ---------- entry points ---------- */
+const tapGo=(id,fn)=>{const el=$('#'+id);if(el)el.onclick=()=>{sfx.click();fn()}};
+tapGo('home-nav',()=>{if(current)leaveGame();if(!current)home()});
+tapGo('wallet-nav',()=>openWallet('deposit'));tapGo('agent-nav',()=>go('agent'));tapGo('rewards-nav',()=>openPromo('checkin'));tapGo('me-nav',()=>openProfilePopup());
+tapGo('menu-btn',openDrawer);
+const pill=$('#wallet-pill');
+if(pill){pill.onclick=e=>{if(e.target.closest('#bal-refresh'))return;sfx.click();openWallet('deposit')}}
+const rb=$('#bal-refresh');if(rb)rb.onclick=async e=>{e.stopPropagation();rb.classList.add('spin');try{await sync();toast('Balance updated')}catch(x){toast(x.message)}setTimeout(()=>rb.classList.remove('spin'),600)};
+if($('#profile-button'))$('#profile-button').onclick=()=>window.openProfilePopup&&window.openProfilePopup();
+window.onMe=(()=>{const prev=window.onMe;return()=>{prev&&prev();if(me&&$('#profile-button'))$('#profile-button').textContent=initial();levelUp()}})();
+function levelUp(){
+  if(!me||!me.uid)return;const k='velvet.lv.'+me.uid,prev=Number(localStorage.getItem(k)||0);localStorage.setItem(k,String(me.level));
+  if(prev&&me.level>prev){toast(`🎉 LEVEL UP! You are now Level ${me.level} · ${me.levelName}`);try{sfx.win(3);Fx.rain(60,1800)}catch{}}
+}
+$$('[data-apk]').forEach(b=>{if(native)b.classList.add('hidden');else b.onclick=()=>{location.href='/app.apk'}});
+
+/* "Not enough VC" prompt */
+let lastPrompt=0;
+window.needVC=()=>{
+  if(Date.now()-lastPrompt<15000||!me||me.role!=='player')return;lastPrompt=Date.now();
+  modal('Not enough VC',`<p>Your balance is <b>${fmt(me.balance)} VC</b>. Add VC from the Wallet to keep playing.</p><div class="btn-row"><button class="btn-gold" id="nv-dep">＋ DEPOSIT</button><button class="btn-outline" id="nv-close">LATER</button></div>`);
+  $('#nv-dep').onclick=()=>{$('#close-modal').click();setTimeout(()=>openWallet('deposit'),150)};$('#nv-close').onclick=()=>$('#close-modal').click();
+};
+const baseToast=window.toast;
+window.toast=function(msg,...a){const r=baseToast.call(this,msg,...a);if(typeof msg==='string'&&/^Not enough VC/.test(msg)&&document.body.classList.contains('in-game'))setTimeout(window.needVC,350);return r};
+
+/* announcement bar: real big wins from the server, names masked */
+const FALLBACK='🔥 Big wins from the tables appear here as they happen';
+function paintMarquee(items){
+  const tr=$('#mq-track');if(!tr)return;
+  const parts=items.length?items.slice(0,12).map(w=>`🔥 <b>${esc(w.who)}</b> won <b>${fmt(w.won)} VC</b> on ${esc(w.game)}`):[FALLBACK];
+  const line=parts.join(' &nbsp;·&nbsp; ')+' &nbsp;·&nbsp; 💎 All games are trusted &nbsp;·&nbsp;&nbsp;';
+  const html=`<span>${line}</span><span>${line}</span>`;
+  if(tr.dataset.sig===html)return;tr.dataset.sig=html;tr.innerHTML=html;
+  tr.style.animationDuration=Math.max(28,Math.round(line.replace(/<[^>]+>/g,'').length*.28))+'s';
+}
+async function winners(){try{if(!me||me.role!=='player'||document.hidden)return;const d=await api('/api/winners');paintMarquee(d.items||[])}catch{}}
+setTimeout(winners,1500);setInterval(winners,60000);
+const fastCheck=setInterval(()=>{if(me&&me.role==='player'){clearInterval(fastCheck);winners()}},700);
+
+/* ================= v11: email verification, forgot password, customer support ================= */
+const SAFEKEY='SAFE';
+const setSafe=s=>{if(s){window.SAFE=s;paintVerify()}};
+function paintVerify(){
+  const bar=$('#verify-bar');if(!bar)return;const s=window.SAFE;
+  const show=!!(me&&me.role==='player'&&s&&s.configured&&s.needVerify);
+  bar.classList.toggle('hidden',!show);
+  if(show)bar.querySelector('span').textContent='Verify your email to start playing';
+  const nav=$('#me-nav');if(nav)nav.classList.toggle('dot',show||window.SPN>0);
+}
+window.setSafe=setSafe;window.openVerify=()=>go('verify');window.openSupport=()=>go('support');
+if($('#verify-bar'))$('#verify-bar').onclick=()=>{sfx.click();go('verify')};
+
+let vTimer=0;
+const vfFrame=(sub,body)=>frame('Verify Email',sub,body);
+PAGES.verify=async sc=>{
+  await loadMe();const s=window.SAFE||{};
+  if(s.verified){paint(sc,vfFrame('DONE',`<section class="ac-card sp-center"><div class="sp-big">✅</div><h3>EMAIL VERIFIED</h3><p class="muted">Your email is verified. You can link payout accounts and withdraw.</p></section>`));return}
+  if(!s.configured){paint(sc,vfFrame('NOT ACTIVE',`<section class="ac-card sp-center"><div class="sp-big">🛠️</div><h3>NOT SWITCHED ON YET</h3><p class="muted">Email verification is not active right now. You can keep playing. We will ask you to verify when it is switched on.</p></section>`));return}
+  let st={resendIn:0};try{st=await api('/api/verify/status')}catch{}
+  let left=st.resendIn||0,sent=left>0;
+  paint(sc,vfFrame('FREE · TAKES 1 MINUTE',`
+   <section class="ac-card"><h3>CHECK YOUR EMAIL</h3>
+    <p class="muted" id="vf-msg"></p>
+    <label class="fp-l">6-DIGIT CODE<input id="vf-code" class="pg-in sp-code" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" maxlength="6" placeholder="• • • • • •"></label>
+    <div class="form-error" id="vf-err" role="alert"></div>
+    <button class="btn-gold wide" id="vf-go">VERIFY</button>
+    <button class="btn-outline wide sp-gap" id="vf-send" type="button"></button>
+    <p class="muted small">The email comes from Velvet Royale and can take up to a minute. Look in the <b>Spam / Junk</b> folder too. The code works for 15 minutes. Wrong email? Contact Customer Support.</p></section>`));
+  const paintMsg=()=>{const m=$('#vf-msg'),b=$('#vf-send');if(!m||!b)return false;
+    m.innerHTML=sent?`We sent a 6-digit code to <b>${esc(s.email||'your email')}</b>. Type it below.`:`Tap <b>SEND CODE</b> and we will email a 6-digit code to <b>${esc(s.email||'your email')}</b>.`;
+    b.disabled=left>0;b.textContent=left>0?`RESEND IN ${left}s`:(sent?'SEND A NEW CODE':'SEND CODE');return true};
+  paintMsg();clearInterval(vTimer);vTimer=setInterval(()=>{if(!paintMsg()){clearInterval(vTimer);return}if(left>0){left--;paintMsg()}},1000);
+  $('#vf-send').onclick=async()=>{const err=$('#vf-err');err.textContent='';$('#vf-send').disabled=true;
+    try{const d=await api('/api/verify/send',{});if(d.verified){setSafe({...s,verified:true,needVerify:false});render();return}sent=true;left=d.resendIn||60;paintMsg();toast('Code sent. Check your email.')}
+    catch(e){err.textContent=e.message;const m=/(\d+) seconds/.exec(e.message);left=m?+m[1]:0;paintMsg()}};
+  $('#vf-go').onclick=async()=>{const err=$('#vf-err');err.textContent='';const c=$('#vf-code').value.replace(/\D/g,'');if(c.length!==6){err.textContent='Type the 6-digit code from the email.';return}
+    $('#vf-go').disabled=true;
+    try{const d=await api('/api/verify/confirm',{code:c});clearInterval(vTimer);setSafe(d);toast('✅ Email verified');try{sfx.win(2)}catch{}render()}
+    catch(e){err.textContent=e.message;$('#vf-go').disabled=false}};
+  $('#vf-code').oninput=e=>{e.target.value=e.target.value.replace(/\D/g,'').slice(0,6)};
+};
+
+/* blocking verification screen: shown right after sign-up / sign-in until the emailed code is confirmed */
+window.verifyGate=(info)=>new Promise(async resolve=>{
+  let g=$('#verify-gate');if(!g){g=document.createElement('div');g.id='verify-gate';g.className='vgate';document.body.appendChild(g)}
+  const email=esc((info&&info.email)||'your email');let left=0,sent=false,timer=0;
+  g.innerHTML=`<section class="vgate-card" role="dialog" aria-modal="true" aria-labelledby="vg-title"><div class="vgate-ico">✉️</div><h2 id="vg-title">Verify your email</h2>
+   <p class="muted" id="vg-msg">Sending a 6-digit code to <b>${email}</b>…</p>
+   <input id="vg-code" class="pg-in sp-code" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" maxlength="6" placeholder="• • • • • •" aria-label="6-digit code">
+   <div class="form-error" id="vg-err" role="alert"></div>
+   <button class="btn-gold wide" id="vg-go" type="button">VERIFY &amp; ENTER</button>
+   <button class="btn-outline wide sp-gap" id="vg-send" type="button" disabled>…</button>
+   <p class="muted small">Check the <b>Spam / Junk</b> folder too. The code works for 15 minutes.<br>Wrong email address? <a href="#" id="vg-out" class="apk-link">Sign out</a> and create the account again with the correct one.</p></section>`;
+  g.classList.add('show');document.body.classList.add('vg-open');
+  const paint=()=>{const m=$('#vg-msg'),b=$('#vg-send');if(!m||!b)return false;
+    m.innerHTML=sent?`We sent a 6-digit code to <b>${email}</b>. Type it below to enter the game.`:`Tap <b>SEND CODE</b> to get a 6-digit code at <b>${email}</b>.`;
+    b.disabled=left>0;b.textContent=left>0?`SEND A NEW CODE IN ${left}s`:(sent?'SEND A NEW CODE':'SEND CODE');return true};
+  const send=async(quiet)=>{const err=$('#vg-err');if(!quiet)err.textContent='';$('#vg-send').disabled=true;
+    try{const d=await api('/api/verify/send',{});if(d.verified){done({...(window.SAFE||{}),verified:true,needVerify:false});return}sent=true;left=d.resendIn||60;paint()}
+    catch(e){const m=/(\d+) seconds/.exec(e.message);if(m){sent=true;left=+m[1]}else if(!quiet)err.textContent=e.message;paint()}};
+  const done=info2=>{clearInterval(timer);g.classList.remove('show');document.body.classList.remove('vg-open');g.innerHTML='';setSafe(info2);try{sfx.win(2)}catch{}resolve(info2)};
+  $('#vg-go').onclick=async()=>{const err=$('#vg-err');err.textContent='';const c=$('#vg-code').value.replace(/\D/g,'');if(c.length!==6){err.textContent='Type the 6-digit code from the email.';return}
+    $('#vg-go').disabled=true;try{const d=await api('/api/verify/confirm',{code:c});done({...(window.SAFE||{}),...d,needVerify:false,verified:true})}catch(e){err.textContent=e.message;$('#vg-go').disabled=false}};
+  $('#vg-send').onclick=()=>send(false);
+  $('#vg-code').oninput=e=>{e.target.value=e.target.value.replace(/\D/g,'').slice(0,6);if(e.target.value.length===6)$('#vg-go').click()};
+  $('#vg-code').onkeydown=e=>{if(e.key==='Enter')$('#vg-go').click()};
+  $('#vg-out').onclick=e=>{e.preventDefault();logout()};
+  timer=setInterval(()=>{if(!$('#vg-send')){clearInterval(timer);return}if(left>0){left--;paint()}},1000);
+  let st={resendIn:0};try{st=await api('/api/verify/status')}catch{}
+  if(st.verified){done({...(window.SAFE||{}),verified:true,needVerify:false});return}
+  if(st.resendIn>0){sent=true;left=st.resendIn;paint()}else{paint();await send(true)}
+  setTimeout(()=>{const c=$('#vg-code');if(c)c.focus()},100);
+});
+
+/* forgot password (works before sign-in): email → 6-digit code → new password */
+window.openForgot=()=>{
+  modal('Forgot password',`<p>Type the email address of your account. We will email you a 6-digit code, then you choose a new password.</p><label class="fp-l">EMAIL ADDRESS<input id="fp-email" class="pg-in" type="email" inputmode="email" autocapitalize="none" spellcheck="false" maxlength="120" placeholder="name@gmail.com" value="${esc((($('#email')||{}).value)||'')}"></label><div class="form-error" id="fp-err" role="alert"></div><button class="btn-gold wide" id="fp-go">EMAIL ME A CODE</button>`);
+  $('#fp-go').onclick=async()=>{
+    const err=$('#fp-err');err.textContent='';const b=$('#fp-go');b.disabled=true;
+    try{const email=$('#fp-email').value.trim();await api('/api/reset/start',{email});fpNew(email)}
+    catch(e){err.textContent=e.message;b.disabled=false}};
+};
+function fpNew(email){
+  $('#modal-content').innerHTML=`<p>If <b>${esc(email)}</b> has an account, we just sent a 6-digit code. Check the <b>Spam</b> folder too. It can take a minute.</p><label class="fp-l">6-DIGIT CODE<input id="fp-code" class="pg-in sp-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="• • • • • •"></label><label class="fp-l">NEW PASSWORD (10+ characters)<input id="fp-pw" class="pg-in" type="password" autocomplete="new-password" maxlength="128"></label><label class="fp-l">REPEAT PASSWORD<input id="fp-pw2" class="pg-in" type="password" autocomplete="new-password" maxlength="128"></label><div class="form-error" id="fp-err" role="alert"></div><button class="btn-gold wide" id="fp-save">SAVE NEW PASSWORD</button><button class="btn-outline wide sp-gap" id="fp-again" type="button">SEND THE CODE AGAIN</button>`;
+  $('#fp-code').oninput=e=>{e.target.value=e.target.value.replace(/\D/g,'').slice(0,6)};
+  $('#fp-again').onclick=async()=>{const err=$('#fp-err');err.textContent='';try{await api('/api/reset/start',{email});toast('Code sent again')}catch(e){err.textContent=e.message}};
+  $('#fp-save').onclick=async()=>{const err=$('#fp-err');err.textContent='';const c=$('#fp-code').value,a=$('#fp-pw').value,b2=$('#fp-pw2').value;
+    if(c.length!==6){err.textContent='Type the 6-digit code from the email.';return}if(a.length<10){err.textContent='Use at least 10 characters.';return}if(a!==b2){err.textContent='The two passwords are different.';return}
+    $('#fp-save').disabled=true;try{await api('/api/reset/complete',{email,code:c,password:a});$('#close-modal').click();toast('Password changed. Sign in with your new password.');if($('#email'))$('#email').value=email;if($('#password'))$('#password').focus()}catch(e){err.textContent=e.message;$('#fp-save').disabled=false}};
+}
+if($('#forgot-link'))$('#forgot-link').onclick=e=>{e.preventDefault();openForgot()};
+
+/* ---------- support ---------- */
+window.SPN=0;let spLast=0;
+function paintSpDots(){$$('.sp-dot-host').forEach(e=>e.classList.toggle('has-dot',window.SPN>0));paintVerify()}
+async function pollSupport(first){
+  if(!me||me.role!=='player'||document.hidden)return;
+  try{const d=await api('/api/support/unread');window.SPN=d.count;
+    if(!first&&d.count>spLast){toast('💬 Support replied — open Menu → Customer Support');try{sfx.click()}catch{}}
+    spLast=d.count;paintSpDots()}catch{}
+}
+setInterval(()=>pollSupport(false),25000);
+const supTimer=setInterval(()=>{if(me&&me.role==='player'){clearInterval(supTimer);pollSupport(true)}},900);
+const STATUS_SP={open:['OPEN','pending'],resolved:['SOLVED','ok']};
+PAGES.support=async sc=>{
+  const [c,t]=await Promise.all([api('/api/support/categories'),api('/api/support/threads')]);
+  paint(sc,frame('Customer Support','WE REPLY IN THIS CHAT',`
+   <section class="ac-card"><h3>HOW CAN WE HELP?</h3><div class="sp-cats">${c.categories.map(x=>`<button class="sp-cat" data-c="${x.id}"><i>${x.icon}</i><span><b>${esc(x.label)}</b><small>${esc(x.blurb)}</small></span><em>›</em></button>`).join('')}</div></section>
+   <section class="ac-card"><h3>MY CONVERSATIONS</h3>${t.threads.length?t.threads.map(x=>`<button class="sp-th" data-t="${x.id}"><i>${x.icon}</i><span><b>${esc(x.label)}</b><small>${esc(x.last||'')}</small></span><span class="sp-th-r"><small>${when(x.updated)}</small>${x.unread?`<u class="sp-n">${x.unread}</u>`:`<s class="wl-st ${STATUS_SP[x.status][1]}">${STATUS_SP[x.status][0]}</s>`}</span></button>`).join(''):'<p class="muted">No conversations yet. Pick a topic above.</p>'}</section>
+   <p class="muted small center">Never share your password or transaction password — support will never ask for them.</p>`));
+  window.SPN=t.threads.reduce((n,x)=>n+x.unread,0);spLast=window.SPN;paintSpDots();
+  $$('.sp-cat').forEach(b=>b.onclick=async()=>{sfx.click();b.disabled=true;try{const r=await api('/api/support/open',{category:b.dataset.c},crypto.randomUUID());go('chat',r.id)}catch(e){toast(e.message);b.disabled=false}});
+  $$('.sp-th').forEach(b=>b.onclick=()=>{sfx.click();go('chat',+b.dataset.t)});
+};
+const msgBubble=m=>`<div class="sp-b ${m.sender}" data-id="${m.id}">${m.sender==='admin'?'<small class="sp-who">Support</small>':''}${m.body?`<p>${esc(m.body)}</p>`:''}${m.file?`<img class="sp-img" data-zoom="${esc(m.file)}" src="/secure/support/${esc(m.file)}" alt="Photo" loading="lazy">`:''}<small>${m.sender==='system'?'':when(m.created)}</small></div>`;
+function shrinkImage(file){return new Promise((res,rej)=>{
+  if(!/^image\//.test(file.type))return rej(Error('Choose a photo (JPG or PNG).'));
+  const fr=new FileReader();
+  fr.onerror=()=>rej(Error('Could not read this photo.'));
+  fr.onload=()=>{const img=new Image();
+    img.onload=()=>{const k=Math.min(1,1600/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);c.toBlob(b=>b?res(b):rej(Error('Could not read this photo.')),'image/jpeg',.86)};
+    img.onerror=()=>rej(Error('Could not read this photo.'));img.src=fr.result};
+  fr.readAsDataURL(file)})}
+async function uploadPhoto(file){const blob=await shrinkImage(file);
+  const r=await fetch('/secure/upload',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'image/jpeg','X-Velvet-Client':'pilot'},body:blob});
+  let d={};try{d=await r.json()}catch{}if(!r.ok)throw Error(d.error||'Upload failed. Try a smaller photo.');return d.id}
+let chatTimer=0;
+PAGES.chat=async(sc,id)=>{
+  const d=await api('/api/support/thread/'+id);let lastId=0,photos=d.messages.filter(m=>m.sender==='user'&&m.file).length,att=null,status=d.thread.status;
+  document.body.classList.add('in-chat');
+  const prog=()=>d.thread.needsId?`<div class="sp-prog" id="sp-prog">${['ID front','ID back','Selfie with ID'].map((n,i)=>`<span class="${photos>i?'on':''}">${photos>i?'✓':i+1} ${n}</span>`).join('')}</div>`:'';
+  paint(sc,frame(esc(d.thread.label),'CUSTOMER SUPPORT',`<div class="sp-wrap"><div class="sp-msgs" id="sp-msgs"></div>${prog()}<div class="sp-comp"><div id="sp-att" class="sp-att hidden"></div>
+    <div class="sp-line"><label class="sp-cam" aria-label="Add a photo">📷<input type="file" id="sp-file" accept="image/*" hidden></label><textarea id="sp-text" rows="1" maxlength="1500" placeholder="Write a message…"></textarea><button class="sp-send" id="sp-send" aria-label="Send">➤</button></div></div></div>`));
+  const sc2=$('#pg-scroll');sc2.classList.add('sp-scroll');
+  const box=$('#sp-msgs'),add=(msgs)=>{if(!msgs.length)return;const stick=box.scrollHeight-box.scrollTop-box.clientHeight<90;box.insertAdjacentHTML('beforeend',msgs.map(msgBubble).join(''));lastId=msgs[msgs.length-1].id;if(stick)box.scrollTop=box.scrollHeight};
+  add(d.messages);box.scrollTop=d.messages.length>1?box.scrollHeight:0;
+  if(status==='resolved')box.insertAdjacentHTML('beforeend','<div class="sp-b system"><p>✅ Solved. Write a message to reopen this chat.</p></div>');
+  box.onclick=e=>{const z=e.target.closest('[data-zoom]');if(z)modal('Photo',`<img src="/secure/support/${esc(z.dataset.zoom)}" alt="Photo" style="width:100%;border-radius:12px;display:block">`)};
+  const ta=$('#sp-text');ta.oninput=()=>{ta.style.height='auto';ta.style.height=Math.min(120,ta.scrollHeight)+'px'};
+  $('#sp-file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const a=$('#sp-att');a.classList.remove('hidden');a.textContent='Preparing photo…';
+    try{att=await uploadPhoto(f);a.innerHTML=`<img src="/secure/support/${esc(att)}" alt="Photo to send"><span>Photo ready</span><button type="button" id="sp-noatt">✕</button>`;$('#sp-noatt').onclick=()=>{att=null;a.classList.add('hidden')}}catch(x){a.classList.add('hidden');att=null;toast(x.message)}};
+  let sending=false;
+  $('#sp-send').onclick=async()=>{if(sending)return;const text=ta.value.trim();if(!text&&!att){toast('Write a message or add a photo.');return}
+    sending=true;$('#sp-send').disabled=true;
+    try{await api('/api/support/send',{threadId:id,text,fileId:att||undefined},crypto.randomUUID());if(att){photos++;const p=$('#sp-prog');if(p)p.outerHTML=prog()}ta.value='';ta.style.height='auto';att=null;$('#sp-att').classList.add('hidden');const n=await api('/api/support/thread/'+id+'?after='+lastId);add(n.messages);box.scrollTop=box.scrollHeight;sfx.click()}
+    catch(x){toast(x.message)}finally{sending=false;$('#sp-send').disabled=false}};
+  clearInterval(chatTimer);let tick=0;
+  chatTimer=setInterval(async()=>{if(!$('#sp-msgs')||document.hidden){if(!$('#sp-msgs'))clearInterval(chatTimer);return}
+    try{const n=await api('/api/support/thread/'+id+'?after='+lastId);if(n.messages.length){add(n.messages);if(n.messages.some(m=>m.sender!=='user'))try{sfx.win(1)}catch{}}}catch{}},4000);
+};
+
+
+/* ---------- Trust & fair play ---------- */
+let trTab='results',trGame='crash';
+const TR_GAMES=()=>META.map(g=>[g.id,g.name]).filter(g=>!['blackjack','trio'].includes(g[0]));
+PAGES.trust=async(sc,arg)=>{
+  const tabs=[['results','Results'],['fair','Fair play'],['terms','Terms'],['safe','Responsible play'],['contact','Contact']];
+  let body='';
+  if(trTab==='results'){
+    const d=await api('/api/results?game='+encodeURIComponent(trGame));
+    body=`<div class="ac-card"><label class="muted small" for="tr-game">Game</label><select id="tr-game" class="tr-sel">${TR_GAMES().map(g=>`<option value="${g[0]}" ${g[0]===trGame?'selected':''}>${esc(g[1])}</option>`).join('')}</select>
+      <p class="muted small">The last finished rounds. Each has an ID you can quote to support. Names are hidden.</p></div>
+      <div class="ac-card rec-list">${d.items.length?d.items.map(r=>d.live?`<div class="rec-row"><div><b>${esc(r.summary)}</b><small>Round #${r.no} · ${when(r.at)} · <code>${esc(r.id)}</code></small></div></div>`:`<div class="rec-row"><div><b>${esc(r.who)}</b><small>${when(r.at)} · <code>${esc(r.id)}</code></small></div><div class="rec-n"><small>BET ${fmt(r.bet)}</small><b class="${cls(r.payout-r.bet)}">${sgn(r.payout-r.bet)}</b></div></div>`).join(''):'<p class="muted">No finished rounds yet.</p>'}</div>`;
+  }else if(trTab==='fair'){
+    body=`<div class="ac-card tr-txt"><h3>HOW RESULTS ARE DECIDED</h3>
+      <ul><li><b>Server-side.</b> Every card, die, spin, ball and flight is generated on our server with a cryptographically secure random generator. Your phone only shows the result. It cannot change it.</li>
+      <li><b>No second chances.</b> Your bet is taken before the round starts. The result is settled once, and your balance is updated in one step.</li>
+      <li><b>Published return.</b> Open any game, tap the rules button and read the <b>Return to player</b>. The percentage is what the game pays back on average over a very large number of rounds. For slots it is measured by simulating millions of spins. For all other games it is calculated exactly from the rules.</li>
+      <li><b>Round IDs.</b> Every finished round has an ID shown in Bet History and in Results. Quote it to support and an administrator can look up the round.</li>
+      <li><b>Live tables.</b> Roulette, Dragon vs Tiger and 7 Up Down use one result for everyone at the table.</li></ul>
+      <p class="muted small">These figures are our own calculations. They are not a certificate from an outside testing laboratory.</p></div>`;
+  }else if(trTab==='terms'){
+    body=`<div class="ac-card tr-txt"><h3>TERMS OF USE</h3>
+      <ol><li><b>Age.</b> You must be 18 or older.</li>
+      <li><b>One person, one account.</b> One national ID card (CNIC) is linked to one account. Duplicate or shared accounts may be closed.</li>
+      <li><b>VC.</b> VC is the in-app credit used for play. Its value and the way you add or take out money are set out in the Wallet.</li>
+      <li><b>Deposits.</b> Deposits are checked and credited by an administrator after payment is confirmed. Deposited VC must be wagered once before it can be withdrawn.</li>
+      <li><b>Withdrawals.</b> Withdrawals go only to a payout account linked in your name, with your transaction password. New accounts have a holding period, and each request is checked by an administrator before it is paid.</li>
+      <li><b>Fair use.</b> No bots, scripts, exploiting errors, collusion or abuse of bonuses or referrals. We may void affected rounds and close the account.</li>
+      <li><b>Mistakes.</b> If a round or a balance is wrong because of a technical fault, we may correct it. Contact support with the round ID.</li>
+      <li><b>Availability.</b> The service may be paused for maintenance. A round already in progress will be restored when you return.</li>
+      <li><b>Your data.</b> Your email, CNIC and payout details are used only to run your account, verify withdrawals and prevent fraud.</li>
+      <li><b>Changes.</b> We may update these terms. Continuing to play means you accept the current version.</li></ol></div>`;
+  }else if(trTab==='safe'){
+    body=`<div class="ac-card tr-txt"><h3>PLAY RESPONSIBLY</h3>
+      <ul><li>Play for fun. Only use money you can afford to lose. Games always carry a house edge, so nobody wins every time.</li>
+      <li>Decide your limit before you start, and stop when you reach it. Never chase losses.</li>
+      <li>Take regular breaks. If playing stops being fun, take a longer one.</li>
+      <li>Do not play when you are upset, tired or under pressure to win money.</li>
+      <li>Players under 18 must not play.</li>
+      <li>If you want a break or want your account closed, contact support and we will help.</li></ul></div>`;
+  }else{
+    body=`<div class="ac-card tr-txt"><h3>NEED HELP?</h3><p>Our support team handles deposits, withdrawals, account problems and questions about a round. Please include the round ID if you are asking about a game result.</p><button class="btn-gold wide" id="tr-sup">OPEN CUSTOMER SUPPORT</button></div>`;
+  }
+  paint(sc,frame('Fair Play & Trust','Velvet Studios',`<div class="rec-chips tr-tabs">${tabs.map(t=>`<button data-trt="${t[0]}" class="${t[0]===trTab?'on':''}">${t[1]}</button>`).join('')}</div>${body}`));
+  $$('[data-trt]').forEach(b=>b.onclick=()=>{trTab=b.dataset.trt;sfx.click();render()});
+  const sg=$('#tr-game');if(sg)sg.onchange=()=>{trGame=sg.value;render()};
+  const su=$('#tr-sup');if(su)su.onclick=()=>go('support');
+};
+window.openTrust=tabName=>{if(tabName)trTab=tabName;go('trust')};
+$$('[data-trust]').forEach(b=>b.onclick=()=>{sfx.click();window.openTrust(b.dataset.trust)});
+
+window.showMyLogin=first=>{
+  const dv=window.deviceLogin&&deviceLogin(),id=me&&me.uid;
+  const has=dv&&String(dv.id)===String(id);
+  modal(first?'Save your login':'My Login ID',`<div class="ml-box">${first?'<p class="small">Your account is ready. <b>Write these down</b>: you need them if you clear the app data or play on another phone. This phone keeps you signed in.</p>':'<p class="small">Use this ID to log in on any phone.</p>'}
+  <div class="ml-row"><small>PLAYER ID</small><b id="ml-id">${esc(id)}</b><button class="btn-ghost ml-c" data-c="${esc(id)}">COPY</button></div>
+  ${has?`<div class="ml-row"><small>PASSWORD</small><b id="ml-pw" data-pw="${esc(dv.pw)}">••••••••••••</b><button class="btn-ghost ml-s" id="ml-show">SHOW</button><button class="btn-ghost ml-c" data-c="${esc(dv.pw)}">COPY</button></div>`:'<p class="small muted">Your password is the one you chose (it is not stored on this phone).</p>'}
+  <p class="muted small">Never share your password with anyone. You can change it in Security Center.</p></div>`);
+  $$('.ml-c').forEach(b=>b.onclick=async()=>{try{await navigator.clipboard.writeText(b.dataset.c);toast('Copied')}catch{toast(b.dataset.c)}});
+  const sh=$('#ml-show');if(sh)sh.onclick=()=>{const e=$('#ml-pw'),on=sh.textContent==='SHOW';e.textContent=on?e.dataset.pw:'••••••••••••';sh.textContent=on?'HIDE':'SHOW'};
+};
+window.goPage=go;
+})();

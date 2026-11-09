@@ -1,0 +1,36 @@
+{
+  "name": "velvet-royale-pilot",
+  "version": "2.0.0",
+  "main": "index.js",
+  "directories": {
+    "test": "tests"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test tests/engine.test.js && node tests/trio-ev.js 400000 && node tests/integration.js && node tests/v28.js && node tests/tables.js && node tests/games2.js && node tests/games3.js && node tests/games4.js && node tests/wipe.js && node tools/gen-rtp.js --check",
+    "test:browser": "node tests/browser.cjs",
+    "test:tables": "node tests/tables.js && node tests/games2.js && node tests/games3.js && node tests/games4.js && node tests/wipe.js && node tools/gen-rtp.js --check",
+    "admin": "node manage.js admin",
+    "backup": "node manage.js backup"
+  },
+  "keywords": [],
+  "author": "",
+  "description": "Server-authoritative virtual-coin arcade pilot",
+  "dependencies": {
+    "better-sqlite3": "^12.11.1",
+    "cookie-parser": "^1.4.7",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.1",
+    "helmet": "^8.3.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.64.1"
+  },
+  "private": true,
+  "engines": {
+    "node": ">=20"
+  },
+  "allowScripts": {
+    "better-sqlite3": true
+  }
+}

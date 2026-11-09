@@ -1,0 +1,6 @@
+{
+  "port": 7004,
+  "publicUrl": "",
+  "databasePath": "data/velvet.sqlite",
+  "trustOneProxy": false
+}

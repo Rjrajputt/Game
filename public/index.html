@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="theme-color" content="#0d0720"><style>html,body{background:#0d0720;margin:0}</style><title>Velvet Royale · VC Arcade</title><link rel="icon" href="/mark.svg"><link rel="stylesheet" href="/style.css?v=37"><link rel="stylesheet" href="/live.css?v=37"></head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<linearGradient id="gGold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff6c0"/><stop offset=".45" stop-color="#f5bf45"/><stop offset="1" stop-color="#a8650d"/></linearGradient>
+<linearGradient id="gJade" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c9ffe5"/><stop offset=".5" stop-color="#25c78a"/><stop offset="1" stop-color="#0b6a56"/></linearGradient>
+<linearGradient id="gRuby" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd0d8"/><stop offset=".5" stop-color="#e5304f"/><stop offset="1" stop-color="#7a0d28"/></linearGradient>
+<linearGradient id="gRed" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff9a7a"/><stop offset=".5" stop-color="#e01f2d"/><stop offset="1" stop-color="#8c0a18"/></linearGradient>
+<linearGradient id="gWood" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#7a3d17"/><stop offset=".5" stop-color="#c07a35"/><stop offset="1" stop-color="#6a3212"/></linearGradient>
+<radialGradient id="gOrb" cx=".4" cy=".35" r=".8"><stop offset="0" stop-color="#fff"/><stop offset=".25" stop-color="#e5a8ff"/><stop offset=".7" stop-color="#8a2be2"/><stop offset="1" stop-color="#3a0c78"/></radialGradient>
+<radialGradient id="gSun" cx=".5" cy=".5" r=".6"><stop offset="0" stop-color="#fff3a8"/><stop offset=".6" stop-color="#ffb02e"/><stop offset="1" stop-color="#e2641a"/></radialGradient>
+</defs></svg>
+
+<div id="auth" class="auth-screen booting" data-view="home">
+  <div class="auth-bg" aria-hidden="true"></div>
+  <div class="auth-boot" id="auth-boot"><span class="auth-mark">V</span><p>Signing you in…</p></div>
+  <section class="auth-card">
+    <div class="auth-logo"><span class="auth-mark">V</span><div><b>VELVET</b><em>ROYALE</em></div></div>
+    <div class="av av-home">
+      <h2>Welcome</h2><p class="muted">32+ premium games · one VC wallet</p>
+      <label class="qp-ref hidden" id="qp-ref-wrap">Invite code (optional)<input id="qp-ref" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="e.g. 1001"></label>
+      <div id="qp-error" class="form-error" role="alert"></div>
+      <button type="button" class="btn-gold wide av-big" id="qp-cont">⚡ QUICK PLAY<small id="qp-cont-id"></small></button>
+      <button type="button" class="btn-gold wide av-big" id="qp-btn">⚡ QUICK PLAY</button>
+      <button type="button" class="btn-outline wide av-big" id="go-login">🔑 LOGIN</button>
+      <p class="auth-note" style="display:none"><a href="#" id="go-register" class="apk-link">Email</a></p>
+    </div>
+    <div class="av av-form">
+      <div class="auth-tabs"><button class="selected" data-auth="login" type="button">Login</button><button data-auth="register" type="button">Email sign-up</button></div>
+      <h2 id="auth-title">Welcome back</h2><p class="muted" id="auth-caption">Enter your ID and password.</p>
+      <form id="login-form" novalidate>
+        <label id="email-label">ID or email<input id="email" type="text" autocomplete="username" inputmode="text" autocapitalize="none" spellcheck="false" placeholder="Your ID, e.g. 1005" required maxlength="120"></label>
+        <label>Password<div class="password-wrap"><input id="password" type="password" autocomplete="current-password" placeholder="Your password" maxlength="128" required><button type="button" id="show-password" aria-label="Show or hide password">👁</button></div></label>
+        <label class="hidden" id="ref-wrap">Invite code (optional)<input id="ref-code" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="e.g. 1001"></label>
+        <label class="terms hidden" id="terms"><input type="checkbox" id="accepted"><span>I am 18 or older. I understand VC is the in-game currency, that every result is decided by the server, and that I play at my own risk.</span></label>
+        <div id="auth-error" class="form-error" role="alert"></div>
+        <button type="submit" class="btn-gold wide" id="auth-submit">LOGIN</button>
+      </form>
+      <p class="auth-note"><a href="#" id="back-home" class="apk-link">← Back</a> · <a href="#" id="forgot-link" class="apk-link">Forgot your password?</a></p>
+    </div>
+    <p class="auth-note auth-foot">🛡️ All games are trusted · Every result is decided by the server</p><p class="auth-note"><a class="apk-link" data-apk href="/app.apk">📲 Download the Android app</a></p>
+  </section>
+</div>
+
+<div id="app" class="hidden">
+  <header class="topbar">
+    <button class="menu-btn" id="menu-btn" aria-label="Menu"><i></i><i></i><i></i></button>
+    <div class="brand"><span class="brand-mark">V</span><b>VELVET</b><em>ROYALE</em></div>
+    <div class="top-right">
+      <div class="wallet" id="wallet-pill" title="Open wallet" role="button" tabindex="0"><span class="wl-txt"><small>My wallet</small><b id="balance">—</b></span><button class="bal-refresh" id="bal-refresh" aria-label="Refresh balance">⟳</button></div>
+      <button class="avatar hidden" id="profile-button" aria-label="Account">P</button>
+    </div>
+  </header>
+  <div id="notice" class="notice hidden"></div>
+  <div id="recovery" class="recovery hidden">A previous request needs checking. <button id="retry-request">Recover round</button></div>
+
+  <main id="lobby">
+    <button id="verify-bar" class="vbar hidden" type="button"><i>✉️</i><span>Verify your email</span><b>VERIFY ›</b></button>
+    <div class="marquee"><span class="mq-icon">📢</span><div class="mq-view"><div class="mq-track" id="mq-track"><span>🔥 Big wins from the tables appear here as they happen ·&nbsp;</span><span>🔥 Big wins from the tables appear here as they happen ·&nbsp;</span></div></div><button class="mq-apk" data-apk aria-label="Download the Android app">⤓</button></div>
+    <section class="carousel" aria-label="Featured games"><div class="slides" id="slides"></div><div class="dots" id="dots"></div></section>
+    <nav class="cats2" id="cats" aria-label="Game categories">
+      <button class="cat2 big" data-filter="slots"><i>🎰</i><b>Slots</b></button>
+      <button class="cat2 big" data-filter="live"><i>🎡</i><b>Live Casino</b></button>
+      <button class="cat2" data-filter="cards"><i>🃏</i><b>Cards</b></button>
+      <button class="cat2" data-filter="arcade"><i>🚀</i><b>Arcade</b></button>
+      <button class="cat2 selected" data-filter="all"><i>🔥</i><b>All Games</b></button>
+    </nav>
+    <section class="hot-panel"><div class="hot-head"><b>Hot Games</b><div class="hot-ctl"><button id="hot-prev" aria-label="Previous">‹</button><button id="hot-more">More</button><button id="hot-next" aria-label="Next">›</button></div></div>
+      <div class="hot-row" id="hot-row"></div></section>
+    <div class="section-title" id="grid-anchor"><b id="section-name">All games</b><small id="section-count">10 games</small></div>
+    <div id="game-grid" class="game-grid3"></div>
+    <footer class="foot"><b>VELVET ROYALE</b><small class="foot-studio">by Velvet Studios</small><p>All games are trusted · Server-decided results · VC wallet · 18+</p><p class="foot-links"><button type="button" data-trust="results">Results</button><button type="button" data-trust="fair">Fair play</button><button type="button" data-trust="terms">Terms</button><button type="button" data-trust="safe">Responsible play</button></p></footer>
+  </main>
+  <section id="lobby-l" aria-label="Game lobby"></section>
+
+  <nav class="bottomnav" id="bottomnav">
+    <button id="home-nav" class="on"><i>🏠</i><span>Home</span></button>
+    <button id="wallet-nav"><i>💳</i><span>Wallet</span></button>
+    <button id="agent-nav" class="center"><b>👥</b><span>Refer</span></button>
+    <button id="rewards-nav"><i>📅</i><span>Check-in</span></button>
+    <button id="me-nav"><i>👤</i><span>Profile</span></button>
+  </nav>
+
+  <section id="game-screen" class="hidden">
+    <div class="g-head">
+      <button id="leave-game" class="icon-btn" aria-label="Back to lobby">‹</button>
+      <div class="g-title"><b id="game-name"></b><small id="game-category"></small></div>
+      <span id="free-badge" class="free-badge hidden"></span>
+      <button id="game-rules" class="icon-btn" aria-label="Rules and paytable">?</button>
+      <button class="icon-btn sound-btn" aria-label="Sound on or off">🔊</button>
+    </div>
+    <div id="game-stage"></div>
+    <div id="result" class="g-msg" role="status">Choose your bet and play.</div>
+    <div class="g-bar">
+    <div class="g-hud">
+      <div class="hud-box"><small>BALANCE</small><b id="game-balance">—</b></div>
+      <div class="hud-bet"><button id="bet-minus" aria-label="Decrease bet">−</button><div><small>BET</small><b id="bet-value">100</b></div><button id="bet-plus" aria-label="Increase bet">+</button></div>
+      <div class="hud-box win"><small>WIN</small><b id="game-win">0</b></div>
+    </div>
+    <div id="chip-row" class="chip-row"></div>
+    <div id="extra-controls" class="extra"></div>
+    <div id="game-actions" class="actions"></div>
+    <div class="round-reference" id="round-reference">SERVER-VERIFIED PLAY</div>
+    </div>
+  </section>
+  <section id="page-screen" class="hidden" aria-label="Member pages"></section>
+</div>
+
+<div id="bigwin" class="bigwin hidden" data-level="1"><div class="bw-rays"></div><div class="bw-card"><i class="bw-sp s1">✦</i><i class="bw-sp s2">✦</i><i class="bw-sp s3">✦</i><i class="bw-sp s4">✦</i><div class="bw-badge" id="bw-badge">★ ★ ★</div><div class="bw-title" id="bw-title">BIG WIN</div><div class="bw-amount"><span class="coin">V</span><b id="bw-amount">0</b><em>VC</em></div><div class="bw-mult" id="bw-mult"></div><button type="button" class="bw-go" id="bw-go">COLLECT</button></div></div>
+<div id="overlay" class="overlay hidden"></div>
+<div id="modal" class="modal hidden"><section class="modal-box" role="dialog" aria-modal="true" aria-labelledby="modal-title"><button id="close-modal" class="modal-close" aria-label="Close dialog">×</button><h2 id="modal-title"></h2><div id="modal-content"></div></section></div>
+<section id="table-screen" class="hidden" aria-label="Live table"></section>
+<div id="toast" role="status"></div>
+<canvas id="fx" aria-hidden="true"></canvas>
+<script src="/guard.js"></script><script src="/vart.js?v=37"></script><script src="/client.js?v=37"></script><script src="/fx.js?v=37"></script><script src="/music.js?v=37"></script><script src="/slots.js?v=37"></script><script src="/fair.js?v=37"></script><script src="/cards.js?v=37"></script><script src="/arcade.js?v=37"></script><script src="/arcade2.js?v=37"></script><script src="/arcade4.js?v=37"></script><script src="/badges.js?v=37"></script><script src="/rtp-data.js?v=37"></script><script src="/info.js?v=37"></script><script src="/live.js?v=37"></script><script src="/pages.js?v=37"></script><script src="/promo-ui.js?v=37"></script><script src="/lobby-l.js?v=37"></script><script src="/dl.js?v=37"></script><script src="/scratch-ui.js?v=37"></script><script src="/piggy.js?v=37"></script><script src="/homepop.js?v=37"></script><script src="/pulse.js?v=37"></script><script src="/boot.js?v=37"></script>
+</body></html>

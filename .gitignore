@@ -1,0 +1,17 @@
+# secrets and private data — never commit these
+pointer-private.pem
+*.pem
+*.jks
+*.keystore
+admin-setup.json
+.env
+data/
+backups/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+# generated
+node_modules/
+.cache/
+android/build/
+*.apk

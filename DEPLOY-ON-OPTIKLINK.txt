@@ -1,0 +1,26 @@
+VELVET ROYALE — HOSTING NEXT STEP
+
+Your screenshot shows:
+Bot Hosting → Discord - JS Bot (Node.JS)
+
+Do not assume this template permits a custom public web server.
+Ask OptikLink support:
+
+"I want to run a custom Node.js Express backend for an Android virtual-coin casino-style game. There are no deposits, purchases, withdrawals or real-money prizes. May I use the Discord-JS Node template for a non-bot application? I need npm dependencies including better-sqlite3, an always-running node server.js process, a public HTTPS domain/reverse proxy, an allocated port, persistent writable disk and backups. Which plan/template is supported?"
+
+This pilot uses ordinary HTTPS polling, so WebSockets are not required.
+No Discord bot token is needed by our code.
+
+After approval, please supply only non-secret setup details:
+- available Node.js version;
+- startup command / startup-file setting;
+- allocated application port;
+- public HTTPS domain or proxy settings;
+- persistent disk path and backup support.
+
+Do not send account passwords, API keys, tokens, keystores, or server panel login credentials in chat.
+
+The APK's server connection screen needs the resulting HTTPS domain root.
+A raw IP:port or Arena workspace hostname is not a usable production address.
+
+Full deployment instructions are in README.md.

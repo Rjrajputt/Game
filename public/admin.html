@@ -1,0 +1,21 @@
+<!doctype html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0b0618"><title>Velvet Royale · Control Room</title><link rel="icon" href="/mark.svg"><link rel="stylesheet" href="/admin.css?v=14"></head><body>
+<section id="login" class="login">
+  <div class="login-card"><div class="logo-big"><span>V</span></div><span class="eyebrow">RESTRICTED ACCESS</span><h1>Control Room</h1>
+  <p class="muted">Sign in with the administrator account created on the server. Player accounts cannot open this area.</p>
+  <form id="login-form" novalidate><label>ADMIN EMAIL OR PHONE<input id="a-phone" type="text" autocomplete="username" placeholder="email or +92…" required></label><label>PASSWORD<input id="a-pass" type="password" autocomplete="current-password" required></label><p id="login-err" class="err" role="alert"></p><button class="btn gold wide" id="login-btn">SIGN IN SECURELY →</button></form>
+  <a class="back-link" href="/">← Back to the game</a></div>
+</section>
+
+<div id="shell" class="shell hidden">
+  <aside class="side" id="side"><div class="brand"><span class="mk">V</span><div><b>VELVET</b><small>CONTROL ROOM</small></div></div>
+    <nav id="nav"><button data-tab="dash" class="on"><i>📊</i><span>Dashboard</span></button><button data-tab="players"><i>👥</i><span>Players</span></button><button data-tab="requests"><i>💳</i><span>Wallet requests</span></button><button data-tab="support"><i>💬</i><span>Support</span></button><button data-tab="safety"><i>🛡️</i><span>Safety</span></button><button data-tab="agents"><i>🤝</i><span>Refer &amp; Earn</span></button><button data-tab="grant"><i>🪙</i><span>Grant VC</span></button><button data-tab="levels"><i>⭐</i><span>Levels</span></button><button data-tab="activity"><i>📜</i><span>Activity</span></button><button data-tab="tools"><i>🧰</i><span>Tools</span></button><button data-tab="settings"><i>⚙️</i><span>Settings</span></button></nav>
+    <div class="side-foot"><div class="live"><i class="dot"></i><span id="live-text">Live</span></div><button class="btn ghost" id="logout">Sign out</button></div></aside>
+  <main class="main"><header class="top"><div><span class="eyebrow" id="crumb">OVERVIEW</span><h2 id="title">Dashboard</h2></div><div class="top-r"><label class="switch small" title="Refresh every 15 seconds"><input type="checkbox" id="auto" checked><i></i><span>Auto</span></label><button class="btn ghost" id="refresh">↻ Refresh</button></div></header>
+    <div id="maint-banner" class="banner hidden">⚠️ New rounds are paused (maintenance mode is ON).</div>
+    <section id="tab-dash" class="tab"></section><section id="tab-players" class="tab hidden"></section><section id="tab-requests" class="tab hidden"></section><section id="tab-support" class="tab hidden"></section><section id="tab-safety" class="tab hidden"></section><section id="tab-agents" class="tab hidden"></section><section id="tab-grant" class="tab hidden"></section><section id="tab-levels" class="tab hidden"></section><section id="tab-activity" class="tab hidden"></section><section id="tab-tools" class="tab hidden"></section><section id="tab-settings" class="tab hidden"></section>
+  </main>
+</div>
+<div id="drawer" class="drawer hidden"><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
+<div id="dialog" class="dialog hidden"><div class="dlg" id="dlg" role="dialog" aria-modal="true"></div></div>
+<div id="toast" role="status"></div>
+<script src="/admin-support.js?v=14"></script><script src="/admin-tools.js?v=14"></script><script src="/admin.js?v=14"></script></body></html>
