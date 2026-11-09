@@ -166,12 +166,38 @@ function renderBets(only){
   els.forEach(el=>{
     const sp=el.dataset.spot,m=mine[sp]||0,tot=s.totals?.[sp]||0,srv=s.mine?.[sp]||0,oth=Math.max(0,tot-srv);
     const sig=m+'|'+oth;if(el.dataset.sig===sig)return;const grew=(+(el.dataset.sig||'0|0').split('|')[0])<m;el.dataset.sig=sig;
+    if(el.offsetWidth>=60&&el.offsetHeight>=24){            /* big spot: chips land anywhere on it, like a real table */
+      el.querySelectorAll('.stk').forEach(x=>x.remove());
+      const pool0=el.querySelector('.pool');if(pool0)pool0.textContent=tot>0?'TABLE · '+fmt(tot):'';
+      messChips(el,'mine',m);messChips(el,'oth',oth);
+      if(el.classList.contains('z3')){let t=el.querySelector('.mtot');if(m>0){if(!t){t=document.createElement('i');t.className='mtot';el.appendChild(t)}t.textContent='YOU · '+fmt(m)}else if(t)t.remove()}
+      return;
+    }
     el.querySelectorAll('.stk').forEach(x=>x.remove());
     const big=el.classList.contains('z3');
     if(oth>0)el.insertAdjacentHTML('beforeend',stk(oth,'oth',big?'':'right:2px;top:2px'));
     if(m>0)el.insertAdjacentHTML('beforeend',stk(m,'mine'+(grew?' stkpop':'')+(oth>0&&big?' has-o':''),big?'':'left:50%;top:50%;margin:-13px 0 0 -13px'));
     const pool=el.querySelector('.pool');if(pool)pool.textContent=tot>0?'TABLE · '+fmt(tot):'';
   });
+}
+/* chips scattered over a betting spot. Each tap adds one chip at a random place (near the tap); a clear or a new round wipes them. */
+const CHIPD=[10000,5000,1000,500,100,50,20,10];
+function decomp(v,max){const out=[];for(const d of CHIPD){while(v>=d&&out.length<max){out.push(d);v-=d}}return out}
+function noteTap(e,el){try{const r=el.getBoundingClientRect();L.tap={spot:el.dataset.spot,x:(e.clientX-r.left)/Math.max(1,r.width),y:(e.clientY-r.top)/Math.max(1,r.height),t:Date.now()}}catch{}}
+function messChips(el,kind,total){
+  const st=el._m||(el._m={mine:[],oth:[]}),list=st[kind];let have=list.reduce((a,c)=>a+c.v,0);
+  if(total<have||total===0){list.forEach(c=>c.el.remove());list.length=0;have=0}
+  if(total>have){
+    const tap=kind==='mine'&&L.tap&&L.tap.spot===el.dataset.spot&&Date.now()-L.tap.t<900?L.tap:null;
+    const small=el.offsetHeight<60,mx=small?.14:.1,my=small?.3:.16;
+    decomp(total-have,Math.max(0,48-list.length)).forEach(v=>{
+      let x=mx+Math.random()*(1-2*mx),y=my+Math.random()*(1-2*my);
+      if(tap){x=Math.min(1-mx,Math.max(mx,tap.x+(Math.random()-.5)*.16));y=Math.min(1-my,Math.max(my,tap.y+(Math.random()-.5)*.3))}
+      const c=document.createElement('span');c.className='mch '+kind+' c'+v+' new';c.textContent=fmtc(v);
+      c.style.left=(x*100).toFixed(1)+'%';c.style.top=(y*100).toFixed(1)+'%';c.style.setProperty('--r',Math.round(Math.random()*360)+'deg');
+      el.appendChild(c);setTimeout(()=>c.classList.remove('new'),350);list.push({v,el:c});
+    });
+  }
 }
 function paintBalance(){if(!L||!L.s)return;const v=L.s.balance-pendTotal();const b=$s('#t-bal');if(b)b.textContent=fmt(Math.max(0,v));if(me)me.balance=L.s.balance;}
 
@@ -296,6 +322,18 @@ function rlInside(sp){
   if(m=/^l(\d+)$/.exec(sp)){const n=+m[1];return [0,1,2,3,4,5].map(i=>String(n+i))}
   return null;
 }
+/* tell the player which numbers a line touches and how the stake is divided */
+function lineHint(sp){
+  const nums=rlInside(sp);if(!nums||!L)return;
+  const n=nums.length,amt=L.sel||0,each=amt/n,kind=/^s/.test(sp)?'SPLIT':/^t/.test(sp)?'STREET':/^q/.test(sp)?'CORNER':'SIX LINE';
+  const pay=36/n-1,fx=v=>Number.isInteger(v)?String(v):v.toFixed(2).replace(/0+$/,'');
+  let h=$s('#rl-hint');if(!h){h=document.createElement('div');h.id='rl-hint';h.className='rl-hint';$s('#scene').appendChild(h)}
+  h.innerHTML='<b>'+kind+' · ÷'+n+'</b><span>'+nums.join(' · ')+'</span><small>'+fmt(amt)+' VC → '+fx(each)+' on each · pays '+fx(pay)+' to 1</small>';
+  h.classList.remove('show');void h.offsetWidth;h.classList.add('show');
+  clearTimeout(h._t);h._t=setTimeout(()=>{h.classList.remove('show');stageEl.querySelectorAll('.sp.touch').forEach(x=>x.classList.remove('touch'))},2600);
+  stageEl.querySelectorAll('.sp.touch').forEach(x=>x.classList.remove('touch'));
+  nums.forEach(x=>{const c=stageEl.querySelector('.sp[data-spot="n'+x+'"]');if(c)c.classList.add('touch')});
+}
 function buildRoulette(){
   stageEl.querySelector('#t-bg').style.background='radial-gradient(700px 400px at 30% 40%,#2a1060,#0a0418)';
   const sc=$s('#scene');
@@ -318,10 +356,10 @@ function buildRoulette(){
   [['d1','1st 12',2],['d2','2nd 12',6],['d3','3rd 12',10]].forEach(([sp,t,c])=>h+=`<div class="sp out" data-spot="${sp}" style="grid-column:${c}/span 4;grid-row:4">${t}</div>`);
   [['low','1–18'],['even','EVEN'],['red','RED'],['black','BLACK'],['odd','ODD'],['high','19–36']].forEach(([sp,t],i)=>h+=`<div class="sp out ${sp==='red'?'red':sp==='black'?'black':''}" data-spot="${sp}" style="grid-column:${2+i*2}/span 2;grid-row:5">${t}</div>`);
   board.innerHTML=h+rlHot();
-  const tg=document.createElement('button');tg.type='button';tg.id='rl-in';tg.className='rl-in';tg.innerHTML='<b>INSIDE BETS</b><small>Split · Street · Corner · Line</small>';
-  tg.onclick=()=>{const on=board.classList.toggle('inside');tg.classList.toggle('on',on);tg.querySelector('small').textContent=on?'Tap the gold spots between numbers':'Split · Street · Corner · Line';sfx.click&&sfx.click()};
+  const tg=document.createElement('button');tg.type='button';tg.id='rl-in';tg.className='rl-in';tg.innerHTML='<b>LINE BETS</b><small>Tap any gold line · split over its numbers</small>';
+  tg.onclick=()=>{const on=board.classList.toggle('inside');tg.classList.toggle('on',on);tg.querySelector('small').textContent=on?'Bright guides on · tap a line':'Tap any gold line · split over its numbers';sfx.click&&sfx.click()};
   sc.appendChild(tg);
-  board.addEventListener('click',e=>{const el=e.target.closest('[data-spot]');if(el)addBet(el.dataset.spot)});
+  board.addEventListener('click',e=>{const el=e.target.closest('[data-spot]');if(el){noteTap(e,el);lineHint(el.dataset.spot);addBet(el.dataset.spot)}});
   const mg=$s('#t-msg');mg.style.top='9px';mg.style.left='520px';timerPos(262,56);L.wheel={ang:0,last:performance.now(),spin:null};
   const loop=now=>{
     if(!L)return;const w=L.wheel,dt=now-w.last;w.last=now;const g=document.getElementById('wheelrot'),ball=document.getElementById('ball');
@@ -382,6 +420,7 @@ function renderHistory(s){
     html='<small>HISTORY</small>'+h.map(x=>{const [c,t]=L2(x);return `<i class="${c}">${t}</i>`}).join('');if(box.dataset.h!==html){box.dataset.h=html;box.innerHTML=html}}
 }
 function renderPlayers(s){
+  return; /* real players are no longer drawn beside the table (house players use that space) */
   const list=s.players||[];
   if(L.game==='roulette'){return}
   const html=i=>list.slice(i?4:0,i?7:4).map(p=>`<div class="pl ${p.me?'me':''}">${avatar(p)}<b>${esc(p.name)}</b><em>${fmt(p.total)}</em></div>`).join('');
@@ -396,7 +435,7 @@ function buildDT(){
   $s('#t-bg').style.cssText="background:#0b0518 url(/art/dt-bg.jpg) center/cover";
   $s('#scene').innerHTML=`<div class="dealer-av" style="background-image:url(/art/dealer.jpg);left:412px;top:40px"></div><div class="slot3" id="dt-d" style="left:316px;top:44px">DRAGON</div><div class="slot3" id="dt-t" style="left:508px;top:44px">TIGER</div>
   <div class="side l" id="side-l"></div><div class="side r" id="side-r"></div>${zones([{pos:'l',spot:'dragon',name:'DRAGON',odds:'PAYS 1 : 1<br>BET 100 → GET 200',color:'#bcd2ff'},{pos:'m',spot:'tie',name:'TIE',odds:'PAYS 11 : 1<br>BET 100 → GET 1,200',color:'#b9ffdc'},{pos:'r',spot:'tiger',name:'TIGER',odds:'PAYS 1 : 1<br>BET 100 → GET 200',color:'#ffd0bd'}])}<div class="hist3" id="hist3"></div>`;
-  $s('#scene').addEventListener('click',e=>{const el=e.target.closest('[data-spot]');if(el)addBet(el.dataset.spot)});
+  $s('#scene').addEventListener('click',e=>{const el=e.target.closest('[data-spot]');if(el){noteTap(e,el);addBet(el.dataset.spot)}});
   timerPos(417,100);$s('#t-timer').style.width='46px';
   $s('#t-msg').style.top='142px';
 }
@@ -414,7 +453,7 @@ function buildUD(){
   $s('#t-bg').style.cssText="background:radial-gradient(700px 360px at 50% 20%,#4a1d96,#0d0720 70%)";
   $s('#scene').innerHTML=`<div class="dealer-av" style="background-image:url(/art/dealer.jpg);left:284px;top:44px"></div><div class="die" id="die1" style="left:386px;top:46px"></div><div class="die" id="die2" style="left:464px;top:46px"></div><div class="die-total" id="die-total"></div>
   <div class="side l" id="side-l"></div><div class="side r" id="side-r"></div>${zones([{pos:'l',spot:'down',name:'DOWN',odds:'2 – 6 · PAYS 1 : 1<br>BET 100 → GET 200',color:'#bcd2ff'},{pos:'m',spot:'seven',name:'SEVEN',odds:'7 · PAYS 4 : 1<br>BET 100 → GET 500',color:'#b9ffdc'},{pos:'r',spot:'up',name:'UP',odds:'8 – 12 · PAYS 1 : 1<br>BET 100 → GET 200',color:'#ffd0bd'}])}<div class="hist3" id="hist3"></div>`;
-  $s('#scene').addEventListener('click',e=>{const el=e.target.closest('[data-spot]');if(el)addBet(el.dataset.spot)});
+  $s('#scene').addEventListener('click',e=>{const el=e.target.closest('[data-spot]');if(el){noteTap(e,el);addBet(el.dataset.spot)}});
   timerPos(594,48);$s('#t-msg').style.top='142px';
   setPips($s('#die1'),1);setPips($s('#die2'),1);
 }

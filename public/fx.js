@@ -127,34 +127,34 @@ const sfx=(()=>{
 
 const Fx=(()=>{
   const canvas=$('#fx'),c=canvas.getContext('2d');let parts=[],raf=0,dpr=1;
-  function size(){dpr=Math.min(2,window.devicePixelRatio||1);canvas.width=innerWidth*dpr;canvas.height=innerHeight*dpr;canvas.style.width=innerWidth+'px';canvas.style.height=innerHeight+'px'}
+  function size(){dpr=Math.min(1.25,window.devicePixelRatio||1);canvas.width=innerWidth*dpr;canvas.height=innerHeight*dpr;canvas.style.width=innerWidth+'px';canvas.style.height=innerHeight+'px'}
   size();addEventListener('resize',size);
+  /* coins are drawn from one pre-rendered sprite (no gradient per coin per frame) and the canvas is capped at 1.25x, so big wins stay smooth on phones */
+  const spr=document.createElement('canvas');spr.width=spr.height=40;
+  (()=>{const g=spr.getContext('2d'),gr=g.createLinearGradient(0,0,40,0);gr.addColorStop(0,'#a86a10');gr.addColorStop(.5,'#ffe27a');gr.addColorStop(1,'#c88a1e');g.fillStyle=gr;g.beginPath();g.arc(20,20,18,0,7);g.fill();g.strokeStyle='#fff1b0';g.lineWidth=2.5;g.stroke();g.fillStyle='rgba(120,70,0,.55)';g.beginPath();g.arc(20,20,9,0,7);g.fill()})();
   function loop(){
-    c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,canvas.width,canvas.height);c.scale(dpr,dpr);
+    c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,canvas.width,canvas.height);
     parts=parts.filter(p=>p.life>0&&p.y<innerHeight+40);
     for(const p of parts){
       p.vy+=p.g;p.x+=p.vx;p.y+=p.vy;p.life--;p.spin+=p.vs;
       const squash=Math.abs(Math.cos(p.spin));
-      c.save();c.translate(p.x,p.y);c.globalAlpha=Math.min(1,p.life/20);
-      if(p.kind==='coin'){
-        const g=c.createLinearGradient(-p.r,0,p.r,0);g.addColorStop(0,'#a86a10');g.addColorStop(.5,'#ffe27a');g.addColorStop(1,'#c88a1e');
-        c.fillStyle=g;c.beginPath();c.ellipse(0,0,p.r*Math.max(.15,squash),p.r,0,0,7);c.fill();
-        c.strokeStyle='#fff1b0';c.lineWidth=1.2;c.stroke();
-      }else{c.fillStyle=p.color;c.rotate(p.spin);c.fillRect(-p.r/2,-p.r/4,p.r,p.r/2)}
-      c.restore();
+      c.globalAlpha=Math.min(1,p.life/20);
+      if(p.kind==='coin'){const w=p.r*2*Math.max(.18,squash);c.setTransform(dpr,0,0,dpr,p.x*dpr,p.y*dpr);c.drawImage(spr,-w/2,-p.r,w,p.r*2)}
+      else{c.setTransform(dpr*Math.cos(p.spin),dpr*Math.sin(p.spin),-dpr*Math.sin(p.spin),dpr*Math.cos(p.spin),p.x*dpr,p.y*dpr);c.fillStyle=p.color;c.fillRect(-p.r/2,-p.r/4,p.r,p.r/2)}
     }
+    c.globalAlpha=1;
     raf=parts.length?requestAnimationFrame(loop):0;
     if(!raf)c.clearRect(0,0,canvas.width,canvas.height);
   }
-  function add(p){parts.push(p);if(!raf)raf=requestAnimationFrame(loop)}
+  function add(p){if(parts.length>120)return;parts.push(p);if(!raf)raf=requestAnimationFrame(loop)}
   return {
     burst(x,y,n=24,power=1){
-      if(reduceMotion)return;n=Math.min(n,90);
+      if(reduceMotion)return;n=Math.min(n,48);
       for(let i=0;i<n;i++){const a=-Math.PI/2+(Math.random()-.5)*2.4,s=(4+Math.random()*7)*power;
         add({kind:'coin',x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,g:.28,r:6+Math.random()*6,life:90+Math.random()*50,spin:Math.random()*6,vs:.2+Math.random()*.25})}
     },
     rain(n=60,ms=1800){
-      if(reduceMotion)return;let k=0;const t=setInterval(()=>{for(let i=0;i<4&&k<n;i++,k++)add({kind:'coin',x:Math.random()*innerWidth,y:-20,vx:(Math.random()-.5)*2,vy:2+Math.random()*3,g:.12,r:7+Math.random()*6,life:260,spin:Math.random()*6,vs:.15+Math.random()*.2});if(k>=n)clearInterval(t)},ms/(n/4));
+      if(reduceMotion)return;let k=0;const t=setInterval(()=>{for(let i=0;i<2&&k<n;i++,k++)add({kind:'coin',x:Math.random()*innerWidth,y:-20,vx:(Math.random()-.5)*2,vy:2+Math.random()*3,g:.12,r:7+Math.random()*6,life:200,spin:Math.random()*6,vs:.15+Math.random()*.2});if(k>=n)clearInterval(t)},ms/(n/4));
     },
     confetti(x,y,n=30){
       if(reduceMotion)return;const cols=['#ffd36b','#ff5d8f','#7be3ff','#9b7bff','#7bffb2'];

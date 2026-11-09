@@ -115,12 +115,12 @@ function horseStart(body){
 const horseRtp=()=>HORSES.map((x,i)=>x.p*HORSE_ODDS[i]);
 
 /* ================= RALLY WHEEL (vehicle wheel) ================= */
-const CARS=['Phantom','Viper','Comet','Nomad','Bolt','Rover','Pixie','Buggy'];
-const CAR_SLOTS=[1,1,2,2,3,3,6,6];                 /* how many of the 24 wheel segments each vehicle owns */
-const WHEEL=(()=>{const q=CAR_SLOTS.slice(),out=[];let i=0;while(out.length<24){if(q[i%8]>0){out.push(i%8);q[i%8]--;}i++;}return out;})();
+const CARS=['Bugatti','Lamborghini','Ferrari','Porsche','McLaren','Mercedes','BMW','Toyota','Honda','Suzuki'];
+const CAR_SLOTS=[1,1,2,2,2,3,3,3,3,4];                 /* how many of the 24 wheel segments each vehicle owns */
+const WHEEL=(()=>{const q=CAR_SLOTS.slice(),out=[];let i=0;while(out.length<24){if(q[i%CARS.length]>0){out.push(i%CARS.length);q[i%CARS.length]--;}i++;}return out;})();
 const CAR_PAY=CAR_SLOTS.map(n=>f2(EDGE*24/n));
 function rallyStart(body){
-  const c=Number(body.car);if(!Number.isInteger(c)||c<0||c>7)throw err('Choose a vehicle.');
+  const c=Number(body.car);if(!Number.isInteger(c)||c<0||c>=CARS.length)throw err('Choose a vehicle.');
   const seg=ri(24),car=WHEEL[seg],win=car===c,m=win?CAR_PAY[c]:0;
   return {state:{car:c,segment:seg,winner:car,multiplier:m,label:`${CARS[car]} wins`+(win?` — ${m}×`:' — no win')},status:'done',_m:m};
 }

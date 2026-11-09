@@ -40,7 +40,7 @@ ok(Math.abs(G.HORSES.reduce((a,h)=>a+h.p,0)-1)<1e-12,'horse strengths sum to 1')
  let rr=0;const K=300000;for(let i=0;i<K;i++){const o=G.start('rally',100,{car:6});rr+=o.payout;chk(G.WHEEL[o.state.segment]===o.state.winner,'segment belongs to the winner')}near(rr/(K*100),.96,.02,'rally return');
  for(const g of ['patti','muflis','jokerpatti']){let t=0;const P=200000;for(let i=0;i<P;i++)t+=G.start(g,100,{}).payout;near(t/(P*100),RT[g].rtp,.012,g+' simulated return')}
  let rb=0;const B=200000;for(let i=0;i<B;i++)rb+=G.start('redblack',100,{pick:i%3===0?'red':i%3===1?'black':'pair'}).payout;near(rb/(B*100),.96,.015,'red vs black simulated return');
- let bad=0;for(const [g,b] of [['redblack',{pick:'x'}],['jhandi',{symbol:7}],['jhandi',{}],['horse',{horse:-1}],['rally',{car:8}]]){try{G.start(g,10,b)}catch{bad++}}ok(bad===5,'bad picks rejected');}
+ let bad=0;for(const [g,b] of [['redblack',{pick:'x'}],['jhandi',{symbol:7}],['jhandi',{}],['horse',{horse:-1}],['rally',{car:10}]]){try{G.start(g,10,b)}catch{bad++}}ok(bad===5,'bad picks rejected');}
 /* ---------- through the real server ---------- */
 (async()=>{
  const root=path.join(__dirname,'..'),DB='/tmp/g4-test.sqlite',PORT=3124,B='http://localhost:'+PORT;

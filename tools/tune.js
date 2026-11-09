@@ -7,7 +7,7 @@ const TABLES={
 const ORDER=[0,1,8,9,2,3,4,5],PAYSYM=ORDER;
 const LINES=[[1,1,1,1,1],[0,0,0,0,0],[2,2,2,2,2],[0,1,2,1,0],[2,1,0,1,2],[0,0,1,2,2],[2,2,1,0,0],[1,0,1,2,1],[1,2,1,0,1]];
 const BASEW=[14,13,12,10,8,6,4,2.5];           // weights of ORDER symbols, lowest to highest
-function weights(t,wild=3,scat=2){const w=new Array(11).fill(0);const raw=ORDER.map((s,i)=>BASEW[i]*Math.pow(t,i)),sum=raw.reduce((a,b)=>a+b,0),room=64-wild-scat;ORDER.forEach((s,i)=>w[s]=raw[i]/sum*room);w[6]=wild;w[7]=scat;return w}
+function weights(t,wild=3,scat=+process.env.SCAT||5){const w=new Array(11).fill(0);const raw=ORDER.map((s,i)=>BASEW[i]*Math.pow(t,i)),sum=raw.reduce((a,b)=>a+b,0),room=64-wild-scat;ORDER.forEach((s,i)=>w[s]=raw[i]/sum*room);w[6]=wild;w[7]=scat;return w}
 function lineEV(dists,pay){ // dists: 5 arrays over ids 0..9, returns expected line pay in line-stakes
   const ids=[0,1,2,3,4,5,6,7,8,9];let ev=0;const cur=new Array(5);
   (function rec(c,p){
@@ -16,18 +16,23 @@ function lineEV(dists,pay){ // dists: 5 arrays over ids 0..9, returns expected l
   })(0,1);return ev;
 }
 const C=(n,k)=>{let r=1;for(let i=1;i<=k;i++)r=r*(n-k+i)/i;return r};
-function scatDist(n,p){const d=[];for(let k=0;k<=n;k++)d.push(C(n,k)*Math.pow(p,k)*Math.pow(1-p,n-k));return d}
+/* FREE pays only when FREE tiles sit on 3, 4 or 5 reels IN A ROW (any start reel): 1-2-3, 2-3-4, 3-4-5, ... A reel "has FREE" if any of its 3 cells does. */
+function runDist(ps,block){ // longest run of consecutive FREE reels: returns P(run=k), k=0..5; block = a reel that is all wild (cannot carry FREE)
+  const d=[0,0,0,0,0,0],q=1-Math.pow(1-ps,3);
+  for(let m=0;m<32;m++){let p=1,run=0,best=0;for(let r=0;r<5;r++){const has=(m>>r)&1,qq=r===block?0:q;p*=has?qq:1-qq;if(has){run++;if(run>best)best=run}else run=0}d[best]+=p}
+  return d;
+}
 const award=k=>k>=5?12:k===4?8:k===3?5:0;
 function rtp(w,pay,{walk,wheel}){
   const tot=w.reduce((a,b)=>a+b,0),p=w.map(x=>x/tot),ps=p[7];
   const norm=Array(5).fill(p);
   const L0=9*lineEV(norm,pay)/9;                      // 9 lines, each pays pay/9 of the bet; sum of 9 lines * (1/9) => lineEV per line * 9/9
-  const aw=(n)=>{const d=scatDist(n,ps);let a=0,w3=0;d.forEach((q,k)=>{a+=q*award(k);if(k>=3)w3+=q});return [a,w3]};
-  const [A0,W0]=aw(15);
+  const aw=(block)=>{const d=runDist(ps,block);let a=0,w3=0;d.forEach((q,k)=>{a+=q*award(k);if(k>=3)w3+=q});return [a,w3]};
+  const [A0,W0]=aw(-1);
   let Lf=L0,Af=A0,Wf=W0*(wheel?5:0);
   if(walk){
-    let ls=0;for(let e=0;e<5;e++){const d=norm.slice();d[e]=p.map((_,i)=>i===6?1:0);ls+=lineEV(d,pay)}
-    Lf=ls/5;const [a12,w12]=aw(12);Af=a12;Wf=w12*(wheel?5:0);
+    let ls=0,aa=0,ww=0;for(let e=0;e<5;e++){const d=norm.slice();d[e]=p.map((_,i)=>i===6?1:0);ls+=lineEV(d,pay);const [a12,w12]=aw(e);aa+=a12;ww+=w12}
+    Lf=ls/5;Af=aa/5;Wf=(ww/5)*(wheel?5:0);
   }
   const V=(Lf+Wf)/(1-Af);
   return {rtp:L0+(wheel?W0*5:0)+A0*V,base:L0,pFree:A0};

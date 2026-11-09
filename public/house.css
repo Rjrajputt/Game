@@ -25,11 +25,21 @@
 @keyframes hsCoin{0%{opacity:0;transform:translate(-50%,8px) scale(.5)}25%{opacity:1;transform:translate(-50%,-2px) scale(1.1)}100%{opacity:0;transform:translate(-50%,-16px) scale(.9)}}
 .hs-tip{position:absolute;top:50%;transform:translateY(-50%);white-space:nowrap;padding:3px 8px;border-radius:999px;background:rgba(20,10,48,.96);border:1.5px solid #ffd36b;color:#ffe9a8;font:900 9px/1.2 system-ui,sans-serif;letter-spacing:.08em;z-index:12;pointer-events:none}
 .hs[data-side="l"] .hs-tip{left:calc(100% + 10px)}.hs[data-side="r"] .hs-tip{right:calc(100% + 10px)}.hs[data-side="b"] .hs-tip{bottom:calc(100% + 6px);top:auto;transform:none;left:50%;margin-left:-40px}
-/* small chips the house players put on the table */
-.hch{position:absolute;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font:900 7px/1 system-ui,sans-serif;color:#fff;border:2px dashed rgba(255,255,255,.9);box-shadow:0 2px 4px rgba(0,0,0,.7);pointer-events:none;z-index:4;animation:hchIn .45s ease-out;transition:opacity .4s,transform .4s}
-.hch.rl{width:10px;height:10px;border-width:1.5px}
-.hch.gone{opacity:0;transform:translateY(-6px) scale(.6)}
-@keyframes hchIn{0%{opacity:0;transform:translateY(-18px) scale(1.6)}100%{opacity:1;transform:none}}
+/* chips on the betting spots: house chips (dashed) and yours (gold ring), scattered like a real table */
+.hch,.mch{position:absolute;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;font:900 7.5px/1 system-ui,sans-serif;color:#fff;border:2px dashed rgba(255,255,255,.9);box-shadow:0 2px 4px rgba(0,0,0,.7);pointer-events:none;z-index:2;transform:translate(-50%,-50%) rotate(var(--r,0deg));transition:opacity .4s,transform .4s}
+.hch{animation:hchFly .6s cubic-bezier(.2,.7,.3,1)}
+.hch.rl{width:11px;height:11px;border-width:1.5px;font-size:0}
+.hch.gone{opacity:0;transform:translate(-50%,-70%) scale(.5)}
+.mch{width:28px;height:28px;font-size:9px;z-index:3;background:radial-gradient(circle at 50% 38%,var(--a,#f1f1fa),var(--b,#8c8cb8));box-shadow:0 0 0 2px #ffe27a,0 2px 5px rgba(0,0,0,.65)}
+.mch.oth{box-shadow:0 2px 4px rgba(0,0,0,.7);opacity:.92}
+.mch.new{animation:mchDrop .3s ease-out}
+.sp .mch,.sp .hch{z-index:4}.sp .mch{width:20px;height:20px;font-size:7px;border-width:1.5px}
+.mch.c10{--a:#f1f1fa;--b:#8c8cb8;color:#2a2a4a}.mch.c20{--a:#ff7a8a;--b:#a3122b}.mch.c50{--a:#47c1ff;--b:#0b5aa3}.mch.c100{--a:#43e08a;--b:#0c7a42}.mch.c500{--a:#ff8a55;--b:#a92b05}.mch.c1000{--a:#c07cff;--b:#5a1db0}.mch.c5000{--a:#ffdc72;--b:#a8650d;color:#4a2a00}.mch.c10000{--a:#4a4a58;--b:#14141c;color:#ffd36b}
+@keyframes hchFly{from{opacity:.2;transform:translate(calc(-50% + var(--fx,0px)),calc(-50% + var(--fy,-20px))) scale(.6)}to{opacity:1;transform:translate(-50%,-50%) rotate(var(--r,0deg)) scale(1)}}
+@keyframes mchDrop{from{opacity:0;transform:translate(-50%,-190%) rotate(var(--r,0deg)) scale(1.7)}to{opacity:1;transform:translate(-50%,-50%) rotate(var(--r,0deg)) scale(1)}}
+.z3 h3,.z3 em{position:relative;z-index:4}.z3 .pool{z-index:4}
+.z3 .mtot{position:absolute;left:50%;bottom:-11px;transform:translateX(-50%);padding:2px 9px;border-radius:99px;background:rgba(10,4,24,.92);border:1.5px solid #ffe27a;color:#ffe9a8;font:900 10px/1.2 system-ui,sans-serif;font-style:normal;white-space:nowrap;z-index:5;pointer-events:none}
+.side{display:none!important}
 /* small popup */
 .hs-toast{position:absolute;left:50%;top:6px;transform:translateX(-50%);display:flex;align-items:center;gap:7px;padding:3px 12px 3px 4px;border-radius:999px;background:rgba(20,10,48,.94);border:1.5px solid #ffd36b;color:#fff;font:800 11px/1 system-ui,sans-serif;z-index:40;pointer-events:none;box-shadow:0 4px 12px rgba(0,0,0,.6);animation:hsToastIn .35s ease-out;transition:opacity .45s,transform .45s}
 .hs-toast b{color:#ffd36b}.hs-toast.out{opacity:0;transform:translateX(-50%) translateY(-8px)}
@@ -41,3 +51,23 @@
 @media (orientation:portrait){.hs-col.solo{display:none}}
 .hs-note{margin-top:14px;padding:10px 12px;border-radius:12px;background:rgba(255,211,107,.08);border:1px solid rgba(255,211,107,.35);color:#e9ddff;font-size:13px;line-height:1.45}
 .hs-h{display:inline-grid;place-items:center;width:16px;height:16px;border-radius:50%;background:#ffd36b;color:#2a1700;font:900 9px/16px sans-serif;vertical-align:middle}
+
+/* ALL bubble: tap to see how many house players are at the table */
+.hs.all{background:linear-gradient(#3c1f80,#1b0f40);border:2px solid #ffd36b;display:grid;place-content:center;text-align:center;cursor:pointer;line-height:1}
+.hs.all b{font:900 10px/1 system-ui,sans-serif;color:#ffe9a8;letter-spacing:.04em}.hs.all u{text-decoration:none;font:800 7.5px/1 system-ui,sans-serif;color:#b9abd9;margin-top:2px}
+.hs.all.win{box-shadow:0 0 12px 3px rgba(75,227,154,.85);border-color:#4be39a}.hs.all.lose{border-color:#ff5d73;filter:grayscale(.4)}
+.hs.all.sm b{font-size:8.5px}.hs.all.sm u{font-size:6.5px}
+.hs-panel{position:absolute;z-index:30;width:158px;padding:8px 9px;border-radius:12px;background:rgba(20,10,48,.97);border:1.5px solid #ffd36b;box-shadow:0 8px 22px rgba(0,0,0,.7);text-align:left;color:#fff;bottom:0;animation:hsToastIn .2s ease-out;font-family:system-ui,sans-serif}
+.hs[data-side="l"] .hs-panel{left:calc(100% + 10px)}.hs[data-side="r"] .hs-panel{right:calc(100% + 10px)}.hs[data-side="b"] .hs-panel{right:0;bottom:calc(100% + 8px)}
+.hp-h{font:900 9px/1.2 system-ui,sans-serif;letter-spacing:.08em;color:#ffe9a8;display:flex;align-items:center;gap:5px}
+.hp-n{font:700 10px/1.3 system-ui,sans-serif;color:#cfc3ee;margin:3px 0 6px}.hp-n b{color:#6dffb0;font-size:12px}
+.hp-g{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}.hp-g span{width:20px;height:20px;border-radius:50%;overflow:hidden;border:1.5px solid #7d66d6}.hp-g img{width:100%;height:100%;object-fit:cover;display:block}
+.hp-s{font:600 8px/1.3 system-ui,sans-serif;color:#a898d0;margin-top:6px}
+/* house players sitting at the blackjack / trio seats */
+.seat.hseat{pointer-events:none;transition:opacity .45s}.seat.hseat.out{opacity:0}.seat.hseat.in{animation:hsIn .5s ease-out}
+.seat.hseat .who{display:flex;pointer-events:auto;cursor:pointer}
+.seat.hseat .who .hv{position:relative;display:block;width:28px;height:28px;flex:none}.seat.hseat .who .hv img{width:100%;height:100%;border-radius:50%;object-fit:cover;border:2px solid #7d66d6;display:block}
+.seat.hseat .who .hv i{position:absolute;right:-4px;bottom:-3px;width:13px;height:13px;border-radius:50%;background:#ffd36b;color:#2a1700;font:900 8px/13px system-ui,sans-serif;text-align:center;font-style:normal;border:1.5px solid #fff3b8}
+.seat.hseat .who.win{border-color:#6bffb5;box-shadow:0 0 14px rgba(80,255,170,.8)}
+.seat.hseat .cards{display:flex}.seat.hseat .stot{display:none}
+.seat.hh .sitbtn{opacity:0;pointer-events:none}

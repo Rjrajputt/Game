@@ -16,7 +16,7 @@ async function sha(s){return hex(await crypto.subtle.digest('SHA-256',enc.encode
 async function verify({game,seed,client,nonce,step}){
   const rng=await stream(seed,client,nonce),grid=Array.from({length:5},()=>Array.from({length:3},()=>{let n=rng(64);for(let i=0;i<WEIGHTS.length;i++){n-=WEIGHTS[i];if(n<0)return i}return 0}));
   let expanded=-1;if(EXPAND.includes(game)&&step!==null&&step!==''&&!isNaN(step)){expanded=4-Number(step)%5;grid[expanded]=[6,6,6]}
-  const sc=grid.flat().filter(x=>x===7).length;return {grid,expanded,scatters:sc,free:sc>=5?12:sc===4?8:sc===3?5:0};
+  let sc=0,cur=0;for(let c=0;c<5;c++){if(grid[c].includes(7)){cur++;if(cur>sc)sc=cur}else cur=0}return {grid,expanded,scatters:sc,free:sc>=5?12:sc===4?8:sc===3?5:0};
 }
 async function mount(box){
   const $=s=>box.querySelector(s);

@@ -152,11 +152,11 @@
 /* roulette inside bets */
 .rl-hot{position:absolute;inset:4px;display:grid;grid-template-columns:38px repeat(12,1fr) 40px;grid-template-rows:repeat(3,44px) 34px 34px;gap:2px;pointer-events:none;z-index:3}
 .rl-hot .hc{position:relative;pointer-events:none}
-.rl-hot .hz{position:absolute;display:block;border-radius:6px;pointer-events:none;background:transparent;border:1.5px solid transparent}
-.hz.hr{right:-10px;width:18px;top:7px;bottom:7px}
-.hz.hb{bottom:-10px;height:18px;left:7px;right:7px}
-.hz.hl{left:-12px;width:18px;top:7px;bottom:7px}
-.hz.hc2{right:-10px;bottom:-10px;width:18px;height:18px;border-radius:50%}
+.rl-hot .hz{position:absolute;display:block;border-radius:6px;pointer-events:auto;background:rgba(255,211,107,.08);border:1px solid rgba(255,226,122,.3)}
+.hz.hr{right:-11px;width:20px;top:6px;bottom:6px}
+.hz.hb{bottom:-11px;height:20px;left:6px;right:6px}
+.hz.hl{left:-13px;width:20px;top:6px;bottom:6px}
+.hz.hc2{right:-12px;bottom:-12px;width:24px;height:24px;border-radius:50%}
 .rl-board.inside .rl-hot .hz{pointer-events:auto;background:rgba(255,211,107,.42);border:1.5px solid #ffe27a;box-shadow:0 0 6px rgba(255,211,107,.7)}
 .rl-board.inside .rl-hot .hz.hc2{background:rgba(255,120,200,.45);border-color:#ffb3e3}
 .rl-board.inside .rl-hot .hz.ln{background:rgba(120,220,255,.45);border-color:#bff0ff}
@@ -166,3 +166,8 @@
 .rl-in{position:absolute;left:322px;top:294px;display:flex;flex-direction:column;align-items:flex-start;padding:4px 12px;border-radius:10px;border:2px solid #c08a2f;background:linear-gradient(#2a1a5a,#170c38);color:#ffe9a8;line-height:1.1;z-index:6}
 .rl-in b{font-size:12px;letter-spacing:.08em}.rl-in small{font-size:9.5px;opacity:.85;font-weight:700}
 .rl-in.on{background:linear-gradient(#ffd36b,#e9a321);color:#2a1700;border-color:#fff1b8}
+
+.rl-hint{position:absolute;left:50%;top:6px;transform:translate(-50%,-8px);z-index:30;display:flex;flex-direction:column;align-items:center;gap:1px;padding:5px 14px;border-radius:12px;background:linear-gradient(#2a1a5a,#170c38);border:2px solid #ffd36b;color:#fff;opacity:0;pointer-events:none;transition:.2s;box-shadow:0 6px 18px rgba(0,0,0,.5)}
+.rl-hint.show{opacity:1;transform:translate(-50%,0)}.rl-hint b{font-size:13px;color:#ffd36b;letter-spacing:.06em}.rl-hint span{font-size:15px;font-weight:900}.rl-hint small{font-size:10.5px;opacity:.85;font-weight:700}
+.rl-board .sp.touch{outline:3px solid #ffd36b;outline-offset:-3px;filter:brightness(1.5);animation:touchP .5s ease-in-out infinite alternate;z-index:2}
+@keyframes touchP{to{filter:brightness(1.9)}}
