@@ -58,12 +58,12 @@ function open(game){
   current=game;try{window.VelvetNative?.orientation('landscape')}catch{}
   try{screen.orientation?.lock?.('landscape').catch(()=>{})}catch{}
   document.getElementById('t-rot-back').onclick=()=>leaveGame();
-  build(game);fit();addEventListener('resize',fit);addEventListener('orientationchange',fit);
+  build(game);try{window.House&&House.mountLive(game,stageEl)}catch(e){}fit();addEventListener('resize',fit);addEventListener('orientationchange',fit);
   L.cleanup.push(()=>{removeEventListener('resize',fit);removeEventListener('orientationchange',fit)});
   poll();
 }
 function close(silent){
-  if(!L)return;const g=L.game,seated=L.s?.my?.seat>=0;
+  if(!L)return;try{window.House&&House.unmount()}catch(e){}const g=L.game,seated=L.s?.my?.seat>=0;
   clearTimeout(L.timer);clearTimeout(L.flush);cancelAnimationFrame(L.raf);L.cleanup.forEach(f=>f());L.dead=true;
   if(seated&&!silent)post('/api/table/'+g+'/leave',{}).catch(()=>{});
   L=null;stageEl=null;const host=document.getElementById('table-screen');host.classList.add('hidden');host.innerHTML='';document.body.classList.remove('in-table');
@@ -260,7 +260,7 @@ function onState(s){
   if(s.type==='open')openState(s,prev);else seatState(s,prev);
   paintBalance();paintChips();paintActs();paintTimer();if(s.type==='open')renderBets();
   if(s.maintenance)say('New rounds are paused');
-  L.first=false;
+  L.first=false;try{window.House&&House.liveState(s)}catch(e){}
   if(!L.tickInt){L.tickInt=setInterval(()=>{if(!L){return}paintTimer()},250);L.cleanup.push(()=>clearInterval(L.tickInt))}
 }
 function outcome(last,extraWinSpots){

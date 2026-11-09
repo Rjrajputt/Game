@@ -228,7 +228,7 @@ function openGame(id,resume=false){
   $$('.chip').forEach(c=>c.onclick=()=>{if(canChangeBet()){setBet(+c.dataset.v);sfx.click()}});
   setBet(resume&&round?round.bet:10);setWin(0,false);
   message('Choose your bet and play.');$('#round-reference').textContent='SERVER-VERIFIED PLAY';
-  Games[id].open();refreshControls();window.scrollTo(0,0);Music.play(id);
+  Games[id].open();refreshControls();window.scrollTo(0,0);Music.play(id);try{window.House&&House.mountSolo(id)}catch(e){}
 }
 function leaveGame(){try{window.gfxClose&&window.gfxClose()}catch{}
   if(!current)return;
@@ -236,7 +236,7 @@ function leaveGame(){try{window.gfxClose&&window.gfxClose()}catch{}
   if(busy){toast('Wait for the current action to finish.');return}
   if(round?.status==='active'){toast('Finish your round first. It stays saved if you close the app.');return}
   if(Games[current]?.canLeave&&!Games[current].canLeave())return;
-  Games[current]?.close?.();current=null;round=null;Music.play('lobby');
+  Games[current]?.close?.();try{window.House&&House.unmount()}catch(e){}current=null;round=null;Music.play('lobby');
   document.body.classList.remove('in-game','chips-only');$('#game-screen').classList.add('hidden');$('#lobby').classList.remove('hidden');$('#bottomnav').classList.remove('hidden');
   $('#game-stage').innerHTML='';
   sync().then(()=>showBal(me.balance,true)).catch(()=>toast('Connection interrupted. Reconnect before playing.'));
