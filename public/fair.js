@@ -4,8 +4,8 @@
 (()=>{
 const enc=new TextEncoder(),hex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
 const WEIGHTS=[14,13,11,9,7,5,3,2],EXPAND=['safari','buffalo','egypt'];
-const NAMES={dragon:['10','Q','Koi','Phoenix','Chest','Dragon','WILD','FREE'],safari:['J','K','Giraffe','Zebra','Elephant','Lion','WILD','FREE'],tiger:['J','Q','Peacock','Elephant','White tiger','Gold tiger','WILD','FREE'],buffalo:['K','A','Stag','Wolf','Eagle','Buffalo','WILD','FREE'],egypt:['10','A','Scarab','Eye','Sphinx','Queen','WILD','FREE'],forest:['10','J','Fox','Owl','Stag','Queen','WILD','FREE']};
-const GAMENAME={dragon:'Dragon’s Vault',safari:'Savannah Gold',tiger:'Tiger’s Fortune',buffalo:'Thunder Buffalo',egypt:'Pharaoh’s Treasure',forest:'Enchanted Forest'};
+const NAMES={dragon:['10','Q','Koi','Phoenix','Chest','Dragon','WILD','FREE'],safari:['J','K','Giraffe','Zebra','Elephant','Lion','WILD','FREE'],tiger:['J','Q','Peacock','Elephant','White tiger','Gold tiger','WILD','FREE'],buffalo:['K','A','Stag','Wolf','Eagle','Buffalo','WILD','FREE'],egypt:['10','A','Scarab','Eye','Sphinx','Queen','WILD','FREE'],forest:['10','J','Fox','Owl','Stag','Queen','WILD','FREE'],kemet:['10','J','Scarab','Necklace','Ankh','Eye of Horus','WILD','FREE'],climber:['Boots','Rope hook','Tent','Crystal','Old climber','Yeti','WILD','FREE']};
+const GAMENAME={dragon:'Dragon’s Vault',safari:'Savannah Gold',tiger:'Tiger’s Fortune',buffalo:'Thunder Buffalo',egypt:'Pharaoh’s Treasure',forest:'Enchanted Forest',kemet:'Crowns of Kemet',climber:'Rock Climber'};
 async function stream(seed,client,nonce,blocks=6){
   const key=await crypto.subtle.importKey('raw',enc.encode(seed),{name:'HMAC',hash:'SHA-256'},false,['sign']);
   const out=[];for(let c=0;c<blocks;c++)out.push(new Uint8Array(await crypto.subtle.sign('HMAC',key,enc.encode(client+':'+nonce+':'+c))));

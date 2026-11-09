@@ -17,7 +17,7 @@ const NUM2 = ['wd_daily', 'cwd_min', 'cwd_max', 'cwd_daily', 'ref_bet_bp', 'prom
 const TZ = 5 * 3600000; /* Pakistan time */
 const dayKey = ms => Math.floor((ms + TZ) / 86400000), dayStart = k => k * 86400000 - TZ;
 const GAME_NAMES = {
-  dragon: 'Dragon’s Vault', safari: 'Savannah Gold', tiger: 'Tiger’s Fortune', buffalo: 'Thunder Buffalo', forest: 'Enchanted Forest', egypt: 'Pharaoh’s Treasure', crash: 'Skybound', chicken: 'Chicken Crossing', plinko: 'Prism Plinko',
+  dragon: 'Dragon’s Vault', safari: 'Savannah Gold', tiger: 'Tiger’s Fortune', buffalo: 'Thunder Buffalo', forest: 'Enchanted Forest', egypt: 'Pharaoh’s Treasure', kemet: 'Crowns of Kemet', climber: 'Rock Climber', crash: 'Skybound', chicken: 'Chicken Crossing', plinko: 'Prism Plinko',
   roulette: 'Royal Roulette', dragontiger: 'Dragon vs Tiger', updown: '7 Up Down', blackjack: 'Velvet Blackjack', trio: 'Trio Royale',
   mines: 'Gem Mines', tower: 'Sky Tower', hilo: 'Hi-Lo Cards', dice: 'Lucky Dice', limbo: 'Star Limbo', coin: 'Royal Coin', wheel: 'Fortune Wheel', keno: 'Lucky Keno', scratch: 'Golden Scratch', fruit: 'Fruit Frenzy',
   andar: 'Andar Bahar', baccarat: 'Baccarat', sicbo: 'Sic Bo', poker: 'Royal Poker',

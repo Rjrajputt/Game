@@ -14,7 +14,7 @@ for(const [p,v] of Object.entries(R.keno))ok(v>.82&&v<.9601,'keno '+p+' picks RT
 ok(R.scratch>.95&&R.scratch<.96,'scratch RTP '+R.scratch);
 ok(R.fruit>.95&&R.fruit<.96,'fruit RTP '+R.fruit);
 for(const [m,t] of Object.entries(G.KENO))for(const v of Object.values(t))ok(v<=500,'keno cap');
-for(const k of [1,3,5,10,15])ok(G.minesMult(k,25-k)<=500&&G.minesMult(k,1)>=1,'mines multipliers bounded');
+for(const k of [1,3,5,10,15,20,24])ok(G.minesMult(k,25-k)<=500&&G.minesMult(k,1)>=1,'mines multipliers bounded');
 /* every mines/tower/hilo multiplier chain is 0.96 × (1/probability) within rounding */
 for(const k of G.MINE_OPTIONS){let p=1;for(let s=1;s<=Math.min(8,25-k);s++){p*=(25-k-s+1)/(25-s+1);const m=G.minesMult(k,s);if(m<500)ok(m*p<=.9601&&m*p>=.94,`mines k=${k} s=${s} RTP ${(m*p).toFixed(4)}`)}}
 for(const d of Object.keys(G.TOWER)){const pr=G.towerProb(d);for(let n=1;n<=G.FLOORS;n++){const m=G.towerMult(d,n);if(m<500)ok(m*Math.pow(pr,n)<=.9601&&m*Math.pow(pr,n)>.94,`tower ${d} floor ${n}`)}}
@@ -43,7 +43,7 @@ mc('hilo best guess x2',()=>playHilo(2),200000,.93,.99);
 
 /* ---------- 3. validation ---------- */
 const bad=(g,b,body)=>{let t=false;try{G.start(g,b,body)}catch(e){t=e.status===400}return t};
-ok(bad('mines',B,{mines:2})&&bad('mines',B,{})&&bad('tower',B,{difficulty:'x'}),'bad mines/tower setup rejected');
+ok(bad('mines',B,{mines:25})&&bad('mines',B,{mines:0})&&bad('mines',B,{})&&bad('tower',B,{difficulty:'x'}),'bad mines/tower setup rejected');
 ok(bad('dice',B,{dir:'up',chance:50})&&bad('dice',B,{dir:'under',chance:1})&&bad('dice',B,{dir:'under',chance:96})&&bad('dice',B,{dir:'under',chance:50.5}),'bad dice rejected');
 ok(bad('limbo',B,{target:1})&&bad('limbo',B,{target:501})&&bad('limbo',B,{target:'2'})&&bad('limbo',B,{target:2.005}),'bad limbo targets rejected');
 ok(bad('coin',B,{pick:'edge'})&&bad('wheel',B,{risk:'x'}),'bad coin/wheel rejected');

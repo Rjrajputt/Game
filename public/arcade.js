@@ -144,10 +144,10 @@ const TABLES={low:[7,3,1.6,1.2,1.1,.8,.5,.8,1.1,1.2,1.6,3,7],medium:[20,6,3,1.5,
 let canvas,ctx2,ro=null,flash={},binHit={},balls=[],raf=0,hist=[],alive=false;
 let svBal=0,pendPay=0,inflight=0,seq=0,lastSeq=0,streakWin=0,streakOn=false,autoOn=false,autoTimer=0,errShown=0;
 const MAXBALLS=60,STEP=300,T0=200;
-const risk=()=>$('#risk')?.value||'medium';
+let rk='medium';const risk=()=>rk;
 const binColor=m=>m>=10?'#ff4d6d':m>=3?'#ff8a3d':m>=1?'#ffcf4a':m>0?'#8a7bff':'#4a4a78';
 function geom(){
-  const W=canvas.clientWidth,H=canvas.clientHeight,dx=Math.min(46,(W-14)/13.4),top=34,dy=Math.max(14,Math.min(36,(H-top-70)/12.4));
+  const W=canvas.clientWidth,H=canvas.clientHeight,top=22,dy=Math.max(14,Math.min(40,(H-top-52)/12.5)),dx=Math.min(46,(W-10)/13.4,dy*1.5);
   return {W,H,dx,dy,top,cx:W/2};
 }
 function rr(c,x,y,w,h,r){c.beginPath();if(c.roundRect){c.roundRect(x,y,w,h,r);return}c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath()}
@@ -246,11 +246,11 @@ function autoToggle(){
 }
 function open(){
   alive=true;flash={};binHit={};balls=[];inflight=0;pendPay=0;streakOn=false;
-  $('#extra-controls').innerHTML='<select id="risk" aria-label="Risk level"><option value="low">Low risk</option><option value="medium" selected>Medium risk</option><option value="high">High risk</option></select>';
-  $('#game-stage').innerHTML='<div class="plinko-scene"><div class="plinko-tag">PRISM PLINKO · 12 ROWS · 13 POCKETS</div><div class="plinko-hist" id="plinko-hist"></div><canvas id="plinko-canvas" aria-label="Plinko board"></canvas></div>';
+  rk='medium';$('#extra-controls').innerHTML='';
+  $('#game-stage').innerHTML='<div class="plk"><div class="plk-side l"><small>RISK</small><button class="plk-r" data-r="low">LOW</button><button class="plk-r on" data-r="medium">MEDIUM</button><button class="plk-r" data-r="high">HIGH</button><div class="plinko-hist" id="plinko-hist"></div></div><div class="plk-board"><canvas id="plinko-canvas" aria-label="Plinko board"></canvas></div><div class="plk-side r"><button class="btn-gold big" id="drop-btn">DROP BALL</button><button class="btn-outline" id="drop-5">×5</button><button class="btn-outline" id="drop-10">×10</button><button class="btn-outline" id="auto-drop">AUTO</button></div></div>';
   canvas=$('#plinko-canvas');ctx2=canvas.getContext('2d');
-  $('#risk').onchange=()=>{draw();sfx.click()};
-  $('#game-actions').innerHTML='<div class="act plk-act"><button class="btn-outline" id="drop-5">×5</button><button class="btn-gold big" id="drop-btn">DROP BALL</button><button class="btn-outline" id="drop-10">×10</button><button class="btn-outline" id="auto-drop">AUTO</button></div>';
+  $$('.plk-r').forEach(b=>b.onclick=()=>{rk=b.dataset.r;$$('.plk-r').forEach(x=>x.classList.toggle('on',x===b));draw();sfx.click()});
+  $('#game-actions').innerHTML='';
   $('#drop-btn').onclick=()=>{dropOne()};$('#drop-5').onclick=()=>dropMany(5);$('#drop-10').onclick=()=>dropMany(10);$('#auto-drop').onclick=autoToggle;
   ro?.disconnect();ro=new ResizeObserver(()=>draw());ro.observe($('#game-stage'));
   renderHist();draw();

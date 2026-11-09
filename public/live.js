@@ -227,7 +227,7 @@ function paintActs(){
     if(g==='blackjack'&&s.phase==='playing'&&s.turn===my.seat&&hand?.state==='playing'&&hand.can){
       const c=hand.can,cp=hand.parts[hand.cur]||{};
       const list=[btn('STAND','red',()=>act('stand')),btn('HIT','green big',()=>act('hit'),!c.hit),btn('DOUBLE','gold',()=>act('double'),!c.double,'+'+fmt(c.cost))];
-      if(c.split)list.push(btn('SPLIT','split',()=>act('split'),false,'+'+fmt(c.cost)));
+      list.push(btn('SPLIT','split',()=>act('split'),!c.split,c.split?'+'+fmt(c.cost):'pairs only'));
       if(c.surrender)list.push(btn('SURRENDER','dim',()=>act('surrender'),false,'½ back'));
       setActs(list);return;
     }
@@ -356,8 +356,8 @@ function buildRoulette(){
   [['d1','1st 12',2],['d2','2nd 12',6],['d3','3rd 12',10]].forEach(([sp,t,c])=>h+=`<div class="sp out" data-spot="${sp}" style="grid-column:${c}/span 4;grid-row:4">${t}</div>`);
   [['low','1–18'],['even','EVEN'],['red','RED'],['black','BLACK'],['odd','ODD'],['high','19–36']].forEach(([sp,t],i)=>h+=`<div class="sp out ${sp==='red'?'red':sp==='black'?'black':''}" data-spot="${sp}" style="grid-column:${2+i*2}/span 2;grid-row:5">${t}</div>`);
   board.innerHTML=h+rlHot();
-  const tg=document.createElement('button');tg.type='button';tg.id='rl-in';tg.className='rl-in';tg.innerHTML='<b>LINE BETS</b><small>Tap any gold line · split over its numbers</small>';
-  tg.onclick=()=>{const on=board.classList.toggle('inside');tg.classList.toggle('on',on);tg.querySelector('small').textContent=on?'Bright guides on · tap a line':'Tap any gold line · split over its numbers';sfx.click&&sfx.click()};
+  const tg=document.createElement('button');tg.type='button';tg.id='rl-in';tg.className='rl-in';tg.innerHTML='<b>LINE BETS</b><small>Tap an edge or corner · show guides</small>';
+  tg.onclick=()=>{const on=board.classList.toggle('inside');tg.classList.toggle('on',on);tg.querySelector('small').textContent=on?'Guides on · tap a gold line':'Tap an edge or corner · show guides';sfx.click&&sfx.click()};
   sc.appendChild(tg);
   board.addEventListener('click',e=>{const el=e.target.closest('[data-spot]');if(el){noteTap(e,el);lineHint(el.dataset.spot);addBet(el.dataset.spot)}});
   const mg=$s('#t-msg');mg.style.top='9px';mg.style.left='520px';timerPos(262,56);L.wheel={ang:0,last:performance.now(),spin:null};

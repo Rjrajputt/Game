@@ -5,9 +5,9 @@ const LINES=[[1,1,1,1,1],[0,0,0,0,0],[2,2,2,2,2],[0,1,2,1,0],[2,1,0,1,2],[0,0,1,
 /* Prize tables (multiples of the line stake for 3 / 4 / 5 symbols), the same as the server: BULL style (top prize 300-400) and CAT style (top prize 650-1,250) */
 const ORDER=[0,1,8,9,2,3,4,5];
 const TABLES={bull:{0:[3,10,75],1:[3,10,90],8:[15,40,150],9:[25,50,200],2:[30,70,250],3:[35,80,300],4:[45,100,350],5:[70,170,400]},cat:{0:[3,10,75],1:[3,10,85],8:[15,40,250],9:[25,50,400],2:[30,70,550],3:[35,80,650],4:[45,100,800],5:[75,175,1250]}};
-const STYLE={dragon:'bull',safari:'bull',tiger:'bull',buffalo:'cat',egypt:'cat',forest:'cat'};
+const STYLE={dragon:'bull',safari:'bull',tiger:'bull',buffalo:'cat',egypt:'cat',forest:'cat',kemet:'cat',climber:'bull'};
 const PAYS={};for(const g in STYLE){PAYS[g]=[];for(const k of ORDER)PAYS[g][k]=TABLES[STYLE[g]][k]}
-const BASE={dragon:'dragon',safari:'safari',tiger:'dragon',buffalo:'safari',forest:'dragon',egypt:'safari'};
+const BASE={dragon:'dragon',safari:'safari',tiger:'dragon',buffalo:'safari',forest:'dragon',egypt:'safari',kemet:'dragon',climber:'dragon'};
 const PAY=new Proxy([],{get:(_,k)=>(PAYS[typeof current==='string'&&PAYS[current]?current:'dragon'])[k]});
 const COLORS=['#ffd24a','#ff6b9d','#6be3ff','#8aff7a','#ff9a3d','#b58cff','#ffffff','#ff5959','#5affd0'];
 const THEMES={
@@ -16,6 +16,8 @@ const THEMES={
   tiger:{title:'TIGER’S FORTUNE',fs:'TIGER SPINS',cheer:'GRRR!',bg:'tiger',names:['10','J','Peacock','Elephant','White tiger','Golden tiger','Wild','Free','Q','A'],low:['10','J','Q','A'],img:{10:'sym-jackpot',2:'sym-tiger-2',3:'sym-tiger-3',4:'sym-tiger-4',5:'sym-tiger-5',6:'sym-tiger-6',7:'sym-tiger-7'}},
   buffalo:{title:'THUNDER BUFFALO',fs:'THUNDER SPINS',cheer:'YEEHAW!',bg:'buffalo',names:['10','J','Stag','Wolf','Eagle','Buffalo','Wild','Free','K','A'],low:['10','J','K','A'],img:{10:'sym-jackpot',2:'sym-buffalo-2',3:'sym-buffalo-3',4:'sym-buffalo-4',5:'sym-buffalo-5',6:'sym-buffalo-wild2',7:'sym-buffalo-free2',g:'sym-buffalo-gold'}},
   egypt:{title:'PHARAOH’S TREASURE',fs:'PHARAOH SPINS',cheer:'BLESSED!',bg:'egypt',names:['10','J','Scarab','Eye of Horus','Sphinx','Queen of the Nile','Wild','Free','K','A'],low:['10','J','K','A'],img:{10:'sym-jackpot',2:'sym-egypt-2',3:'sym-egypt-3',4:'sym-egypt-4',5:'sym-egypt-5',6:'sym-egypt-6',7:'sym-egypt-7'}},
+  kemet:{title:'CROWNS OF KEMET',fs:'KEMET SPINS',cheer:'BLESSED!',bg:'kemet',names:['10','J','Scarab','Royal collar','Ankh','Eye of Horus','Wild','Free','K','A'],low:['10','J','K','A'],img:{10:'sym-jackpot',2:'sym-kemet-2',3:'sym-kemet-3',4:'sym-kemet-4',5:'sym-kemet-5',6:'sym-kemet-6',7:'sym-kemet-7'}},
+  climber:{title:'ROCK CLIMBER',fs:'SUMMIT SPINS',cheer:'EXCELSIOR!',bg:'climber',names:['Boots','Rope hook','Tent','Crystal','Old climber','Yeti','Wild','Free','Pickaxe','Helmet'],img:{10:'sym-jackpot',0:'sym-climber-low0',1:'sym-climber-low1',8:'sym-climber-low8',9:'sym-climber-low9',2:'sym-climber-2',3:'sym-climber-3',4:'sym-climber-4',5:'sym-climber-5',6:'sym-climber-6',7:'sym-climber-7'}},
   forest:{title:'ENCHANTED FOREST',fs:'MAGIC SPINS',cheer:'MAGIC!',bg:'forest',names:['10','Q','Fox','Owl','Stag','Forest queen','Wild','Free','K','A'],low:['10','Q','K','A'],img:{10:'sym-jackpot',2:'sym-forest-2',3:'sym-forest-3',4:'sym-forest-4',5:'sym-forest-5',6:'sym-forest-6',7:'sym-forest-7'}}
 };
 window.slotArt=id=>{const T=THEMES[id];return T?['/art/'+T.bg+'.jpg',...Object.values(T.img||{}).map(n=>'/art/'+n+'.jpg')]:[]};
@@ -399,6 +401,8 @@ META.splice(3,0,{id:'buffalo',name:'Thunder Buffalo',cat:'slots',sub:'Wild West 
 BANNERS.splice(3,0,{img:'banner-buffalo',eyebrow:'NEW SLOT',title:'Thunder Buffalo',text:'Golden buffalo · Lucky Spin · Jackpots',game:'buffalo',cta:'PLAY NOW'},{img:'banner-forest',eyebrow:'NEW SLOT',title:'Enchanted Forest',text:'Elf archer · Magical free spins',game:'forest',cta:'PLAY NOW'});
 META.splice(2,0,{id:'egypt',name:'Pharaoh’s Treasure',cat:'slots',sub:'Anubis wilds · Bonus wheel · Free spins',img:'tile-egypt',badge:'NEW'});
 BANNERS.splice(2,0,{img:'banner-egypt',eyebrow:'NEW SLOT',title:'Pharaoh’s Treasure',text:'Anubis wilds · Bonus wheel · Free spins',game:'egypt',cta:'PLAY NOW'});
+META.splice(2,0,{id:'kemet',name:'Crowns of Kemet',cat:'slots',sub:'Anubis guards · Free spins · Jackpots',img:'tile-kemet',badge:'NEW'},{id:'climber',name:'Rock Climber',cat:'slots',sub:'Mountain quest · Summit free spins',img:'tile-climber',badge:'NEW'});
+BANNERS.splice(2,0,{img:'banner-kemet',eyebrow:'NEW SLOT',title:'Crowns of Kemet',text:'Anubis guards · Free spins · Jackpots',game:'kemet',cta:'PLAY NOW'},{img:'banner-climber',eyebrow:'NEW SLOT',title:'Rock Climber',text:'Climb the mountain · Summit free spins',game:'climber',cta:'PLAY NOW'});
 window.SlotsDbg={jackpotWin,luckyWheel,showBulls,renderGrid,showWins,slotRules,wcols:cols=>{reels.forEach(r=>{r.classList.remove('expanded');r.querySelector('.wcol')?.remove()});cols.forEach(c=>{reels[c].classList.add('expanded');const wc=document.createElement('div');wc.className='wcol';wc.innerHTML='<b>W</b><b>I</b><b>L</b><b>D</b>';reels[c].appendChild(wc)})}};
-Games.dragon=Games.safari=Games.tiger=Games.buffalo=Games.forest=Games.egypt={open,close,refresh,rules:slotRules,holdBet:()=>driving&&(auto||inFree)};
+Games.dragon=Games.safari=Games.tiger=Games.buffalo=Games.forest=Games.egypt=Games.kemet=Games.climber={open,close,refresh,rules:slotRules,holdBet:()=>driving&&(auto||inFree)};
 })();

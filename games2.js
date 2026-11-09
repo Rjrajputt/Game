@@ -13,9 +13,9 @@ const f2=x=>Math.floor(x*100+1e-9)/100;
 const shuffle=(a,rng=ri)=>{for(let i=a.length-1;i>0;i--){const j=rng(i+1);[a[i],a[j]]=[a[j],a[i]];}return a;};
 
 /* ---------- Gem Mines: 5x5 grid ---------- */
-const MINE_OPTIONS=[1,3,5,10,15];
+const MINE_OPTIONS=Array.from({length:24},(_,i)=>i+1);
 const minesMult=(k,s)=>{let m=EDGE;for(let i=0;i<s;i++)m*=(25-i)/(25-k-i);return Math.min(MAXX,f2(m));};
-const minesStart=body=>{const k=+body.mines;if(!MINE_OPTIONS.includes(k))throw err('Choose 1, 3, 5, 10 or 15 mines.');const cells=shuffle(Array.from({length:25},(_,i)=>i));return {state:{mines:k,bombs:cells.slice(0,k).sort((a,b)=>a-b),picked:[]},status:'active',payout:0};};
+const minesStart=body=>{const k=+body.mines;if(!MINE_OPTIONS.includes(k))throw err('Choose 1 to 24 mines.');const cells=shuffle(Array.from({length:25},(_,i)=>i));return {state:{mines:k,bombs:cells.slice(0,k).sort((a,b)=>a-b),picked:[]},status:'active',payout:0};};
 function minesAction(round,s,action,body){
   if(action==='collect'){if(!s.picked.length)throw err('Reveal at least one gem before collecting.');const m=minesMult(s.mines,s.picked.length);return {state:s,done:true,payout:payRound(round.bet*m),label:'Collected '+m.toFixed(2)+'×'};}
   if(action!=='pick')throw err('Invalid mines action.');

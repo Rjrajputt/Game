@@ -11,6 +11,8 @@ const INFO={
  egypt:{rtp:R.egypt&&'about '+P(R.egypt)+' (measured over millions of simulated spins)',bets:SLOT_BETS,vol:'High · walking wilds and bonus wheel'},
  tiger:{rtp:R.tiger&&'about '+P(R.tiger)+' (measured over millions of simulated spins)',bets:SLOT_BETS,vol:'High · free spins with big cats'},
  buffalo:{rtp:R.buffalo&&'about '+P(R.buffalo)+' (measured over millions of simulated spins)',bets:SLOT_BETS,vol:'High · wheel bonus and walking wilds'},
+ kemet:{rtp:R.kemet&&'about '+P(R.kemet)+' (measured over millions of simulated spins)',bets:SLOT_BETS,vol:'High · Anubis guards and free spins'},
+ climber:{rtp:R.climber&&'about '+P(R.climber)+' (measured over millions of simulated spins)',bets:SLOT_BETS,vol:'High · summit free spins'},
  forest:{rtp:R.forest&&'about '+P(R.forest)+' (measured over millions of simulated spins)',bets:SLOT_BETS,vol:'High · free spins in the enchanted wood'},
  safari:{rtp:R.safari&&'about '+P(R.safari)+' (measured over millions of simulated spins)',bets:SLOT_BETS,vol:'High · wheel bonus and walking wilds'},
  crash:{rtp:'up to '+P(R.crash||.96),bets:BETS,vol:'You choose when to cash out'},

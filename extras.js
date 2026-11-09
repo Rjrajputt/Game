@@ -98,7 +98,7 @@ CREATE INDEX IF NOT EXISTS rounds_created ON rounds(created);`);
   }));
 
   /* ---------------- leaderboard ---------------- */
-  const SLOTS = ['dragon', 'safari', 'tiger', 'buffalo', 'forest', 'egypt'];
+  const SLOTS = ['dragon', 'safari', 'tiger', 'buffalo', 'forest', 'egypt', 'kemet', 'climber'];
   const maskName = (name, uid) => (String(name || 'Player').replace(/[^\p{L}\p{N} ]/gu, '').trim().slice(0, 3) || 'Pla') + '***' + String(uid).slice(-2);
   const cache = {};
   app.get('/api/leaderboard', auth, (req, res) => {

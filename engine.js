@@ -13,15 +13,15 @@ const TABLES={
   bull:{0:[3,10,75],1:[3,10,90],8:[15,40,150],9:[25,50,200],2:[30,70,250],3:[35,80,300],4:[45,100,350],5:[70,170,400]},
   cat:{0:[3,10,75],1:[3,10,85],8:[15,40,250],9:[25,50,400],2:[30,70,550],3:[35,80,650],4:[45,100,800],5:[75,175,1250]}
 };
-const STYLE={dragon:'bull',safari:'bull',tiger:'bull',buffalo:'cat',egypt:'cat',forest:'cat'};
+const STYLE={dragon:'bull',safari:'bull',tiger:'bull',buffalo:'cat',egypt:'cat',forest:'cat',kemet:'cat',climber:'bull'};
 const PAYS={};for(const g in STYLE){PAYS[g]=[];for(const k of ORDER)PAYS[g][k]=TABLES[STYLE[g]][k]}
 const PAY=PAYS.dragon;
 /* reel weights by symbol id 0..10 (x100 so the sum is 6400) */
-const WGT={"dragon":[1157,1074,661,496,331,207,296,360,992,826,0],"safari":[1174,1091,671,503,336,210,209,360,1007,839,0],"egypt":[1182,1098,676,507,338,211,171,360,1013,844,0],"forest":[1164,1082,666,499,333,208,257,360,999,832,0],"buffalo":[1166,1082,666,499,333,208,255,360,999,832,0],"tiger":[1157,1074,661,496,331,207,296,360,992,826,0]};
+const WGT={"dragon":[1157,1074,661,496,331,207,296,360,992,826,0],"safari":[1174,1091,671,503,336,210,209,360,1007,839,0],"egypt":[1182,1098,676,507,338,211,171,360,1013,844,0],"forest":[1164,1082,666,499,333,208,257,360,999,832,0],"buffalo":[1166,1082,666,499,333,208,255,360,999,832,0],"tiger":[1157,1074,661,496,331,207,296,360,992,826,0],"kemet":[1164,1082,666,499,333,208,257,360,999,832,0],"climber":[1157,1074,661,496,331,207,296,360,992,826,0]};
 const WSUM={};for(const g in WGT)WSUM[g]=WGT[g].reduce((a,b)=>a+b,0);
 function symbol(rng=ri,g='dragon'){const W=WGT[g]||WGT.dragon;let n=rng(WSUM[g]||WSUM.dragon);for(let i=0;i<W.length;i++){n-=W[i];if(n<0)return i;}return 0;}
 function evaluateSlots(grid,bet,pay=PAY,rng=null){let wins=[],payout=0;LINES.forEach((line,index)=>{const row=line.map((r,c)=>grid[c][r]);let best={amount:0,count:0,symbol:0};for(const s of ORDER){let count=0;for(const x of row){if(x===s||x===6)count++;else break;}if(count>=3){const amount=bet/9*pay[s][count-3];if(amount>best.amount)best={amount,count,symbol:s};}}if(best.amount){wins.push({line:index,...best});payout+=best.amount;}});return {wins,payout:payRound(payout,rng)};}
-const SLOTBASE={tiger:'dragon',buffalo:'safari',forest:'dragon',egypt:'safari'};
+const SLOTBASE={tiger:'dragon',buffalo:'safari',forest:'dragon',egypt:'safari',kemet:'dragon',climber:'dragon'};
 /* JACKPOT tile (id 10): three in a row from the leftmost reel on a payline = MINOR, four = MAJOR, five = GRAND, only with a bet of JACKPOT_MIN_BET
    or more. The server rolls the chances (jackpot.js) and passes opts.jp; the engine then lays the tiles on a random payline. Now and then one or two
    tiles show up on their own as a tease (never three, so they can never pay by accident). */

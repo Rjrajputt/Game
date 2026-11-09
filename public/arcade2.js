@@ -30,7 +30,7 @@ BANNERS.push(
  {img:'banner-fruit',eyebrow:'NEW SLOT',title:'Fruit Frenzy',text:'Classic 3 reels · Up to 500×',game:'fruit',cta:'SPIN'}
 );
 Object.assign(RULES,{
- mines:'<p>The board has 25 tiles hiding gems and mines. Choose 1, 3, 5, 10 or 15 mines, press START, then open tiles one at a time. Every gem raises your multiplier; more mines raise it faster.</p><ul><li>Cash out any time after your first gem.</li><li>Opening a mine loses the stake.</li><li>Mine positions are set by the server when the round starts and cannot change.</li><li>Maximum multiplier 500×.</li></ul>',
+ mines:'<p>The board has 25 tiles hiding gems and mines. Choose from 1 to 24 mines, press START, then open tiles one at a time. Every gem raises your multiplier; more mines raise it faster.</p><ul><li>Cash out any time after your first gem.</li><li>Opening a mine loses the stake.</li><li>Mine positions are set by the server when the round starts and cannot change.</li><li>Maximum multiplier 500×.</li></ul>',
  tower:'<p>Climb 8 floors. On each floor tap one tile; some tiles are broken. Easy: 1 broken in 4. Medium: 1 in 3. Hard: 1 in 2. Expert: 2 in 3.</p><ul><li>Each safe floor raises the multiplier.</li><li>Cash out after any floor.</li><li>The server decides the floor only when you tap, so a pattern cannot be guessed.</li><li>Maximum multiplier 500×.</li></ul>',
  hilo:'<p>A card is shown. Guess whether the next card is higher or lower. A matching rank counts as a win for either guess, so the odds shown on each button already include it.</p><ul><li>Each correct guess multiplies your winnings by 0.96 ÷ chance.</li><li>Cash out after any correct guess.</li><li>You can skip to a new card for free (up to 20 times a round).</li><li>A guess that cannot lose (higher on an Ace, lower on a King) is disabled.</li></ul>',
  dice:'<p>The server rolls a number from 0.00 to 99.99. Choose Roll Under or Roll Over and set your win chance from 2% to 95%. A smaller chance pays more: payout = bet × 96 ÷ chance.</p><p>Example: 50% chance pays 1.92×; 10% pays 9.60×.</p>',
@@ -81,7 +81,7 @@ let ro=null,minesN=3;
 const MM=(k,n)=>{let m=.96;for(let i=0;i<n;i++)m*=(25-i)/(25-k-i);return Math.min(500,Math.floor(m*100+1e-9)/100)};
 const CHEST=`<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M6 28c0-12 11-20 26-20s26 8 26 20z" fill="url(#vaWood)" stroke="#3a1e08" stroke-width="1.500"/><rect x="6" y="28" width="52" height="27" rx="3" fill="url(#vaWood)" stroke="#3a1e08" stroke-width="1.500"/><path d="M6 28h52M18 9v19M46 9v19M18 28v27M46 28v27" stroke="url(#vaGold)" stroke-width="4"/><rect x="26" y="24" width="12" height="12" rx="2" fill="url(#vaGold)" stroke="#7a4a08" stroke-width="1.500"/></svg>`;
 const sel=()=>minesN;
-let MLIST=[1,3,5,10,15];
+let MLIST=Array.from({length:24},(_,i)=>i+1);
 function ladder(){const el=$('#mn-ladder');if(!el)return;const k=sel(),got=round&&round.game==='mines'&&round.status==='active'?round.picked.length:(round&&round.game==='mines'&&round.status==='done'?round.picked.length:0);
   const max=Math.min(25-k,12);el.innerHTML=Array.from({length:max},(_,i)=>`<div class="mn-step ${i<got?'done':i===got?'now':''}"><i>${CHEST}</i><b>${i+1}</b><small>${MM(k,i+1).toFixed(2)}</small></div>`).join('');const n=el.querySelector('.now');if(n)el.scrollLeft=Math.max(0,n.offsetLeft-el.clientWidth/2)}
 function paint(r){

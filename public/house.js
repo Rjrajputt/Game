@@ -16,7 +16,7 @@ const PROF={
   arcade:{bets:[10,20,50,100,100,200,500,1000,2000],win:.45,mult:[[1.3,30],[1.9,26],[3,16],[6,12],[12,8],[25,4],[40,2]]},
   table:{bets:[10,50,100,100,500,1000,2000],win:.47,mult:[[1,40],[1.5,26],[2,18],[3,10],[6,4],[12,2]]}
 };
-const SLOTS=['dragon','safari','tiger','buffalo','forest','egypt'];
+const SLOTS=['dragon','safari','tiger','buffalo','forest','egypt','kemet','climber'];
 const TABLEG=['blackjack','trio','baccarat','sicbo','poker','andar','patti','muflis','jokerpatti','redblack','war'];
 const profOf=g=>SLOTS.includes(g)?PROF.slot:TABLEG.includes(g)?PROF.table:PROF.arcade;
 const chipCol=v=>v>=5000?'#c9922a':v>=1000?'#7a3fd0':v>=500?'#c24b1b':v>=100?'#1b8f55':v>=50?'#2d7bd8':v>=20?'#c93a58':'#8c8cb8';

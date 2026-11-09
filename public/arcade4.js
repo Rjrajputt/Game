@@ -182,10 +182,9 @@ Games.horse={open(){
 },close(){document.body.classList.remove('hr2-mode')},refresh(){const g=$('#g4-go');if(g){g.disabled=busy;$$('.hr2-cell').forEach(b=>b.disabled=busy)}paintBet()}};
 })();
 
-/* ---------- Rally Wheel ---------- */
+/* ---------- Rally Wheel (square track) ---------- */
 (function(){
-let pick=0,CF={cars:['Bugatti','Lamborghini','Ferrari','Porsche','McLaren','Mercedes','BMW','Toyota','Honda','Suzuki'],slots:[1,1,2,2,2,3,3,3,3,4],pay:[23.04,23.04,11.52,11.52,11.52,7.68,7.68,7.68,7.68,5.76],wheel:null},rot=0,ro=null,spinning=false,idle=0;
-/* top-down vehicles: body colour, accent colour and body type */
+let pick=0,CF={cars:['Bugatti','Lamborghini','Ferrari','Porsche','McLaren','Mercedes','BMW','Toyota','Honda','Suzuki'],slots:[1,1,2,2,2,3,3,3,3,4],pay:[23.04,23.04,11.52,11.52,11.52,7.68,7.68,7.68,7.68,5.76],wheel:null},pos=0,spinning=false;
 const V=[{c:'#1f58e8',a:'#0a1a4a',t:'super'},{c:'#ffc400',a:'#111',t:'super'},{c:'#e3182d',a:'#ffe27a',t:'super'},{c:'#d9dbe6',a:'#c0202c',t:'coupe'},{c:'#ff7a00',a:'#222',t:'super'},{c:'#8fa3bd',a:'#1a2740',t:'sedan'},{c:'#f4f6fb',a:'#2a6fe0',t:'sedan'},{c:'#c9222f',a:'#fff',t:'hatch'},{c:'#eceef4',a:'#e3182d',t:'hatch'},{c:'#2fc2a0',a:'#111',t:'bike'}];
 const dk='#0b0818';
 function carG(i){
@@ -200,45 +199,45 @@ function carG(i){
   g+=`<circle cx="${-w*.6}" cy="${nose+7}" r="2.6" fill="#fff6a8"/><circle cx="${w*.6}" cy="${nose+7}" r="2.6" fill="#fff6a8"/><rect x="${-w*.8}" y="${tail-3}" width="${w*.55}" height="2.6" fill="#ff3b4e"/><rect x="${w*.25}" y="${tail-3}" width="${w*.55}" height="2.6" fill="#ff3b4e"/></g>`;
   return g;
 }
-const carSVG=(i,vb='-24 -46 48 92')=>`<svg viewBox="${vb}" aria-hidden="true">${carG(i)}</svg>`;
-function wheelOrder(){if(CF.wheel)return CF.wheel;const n=CF.cars.length,q=CF.slots.slice(),out=[];let i=0;while(out.length<24){if(q[i%n]>0){out.push(i%n);q[i%n]--}i++}return out}
-function wheelHTML(){
-  const W=wheelOrder(),R=176,r0=34,pt=(r,d)=>[(r*Math.sin(d*Math.PI/180)).toFixed(2),(-r*Math.cos(d*Math.PI/180)).toFixed(2)];
-  let wedge='',cars='',bulbs='';
-  W.forEach((c,i)=>{
-    const d0=i*15-7.5,d1=i*15+7.5,[x0,y0]=pt(R,d0),[x1,y1]=pt(R,d1),[x2,y2]=pt(r0,d1),[x3,y3]=pt(r0,d0),p=`M${x0} ${y0}A${R} ${R} 0 0 1 ${x1} ${y1}L${x2} ${y2}A${r0} ${r0} 0 0 0 ${x3} ${y3}Z`;
-    wedge+=`<path class="rw-w" data-i="${i}" d="${p}" fill="${i%2?'#2a1a66':'#1c1048'}"/><path d="${p}" fill="${V[c].c}" fill-opacity=".2"/><path d="M${x0} ${y0}A${R} ${R} 0 0 1 ${x1} ${y1}" fill="none" stroke="${V[c].c}" stroke-width="7"/>`;
-    cars+=`<g transform="rotate(${i*15}) translate(0,-106) scale(.78)">${carG(c)}</g>`;
-    const [bx,by]=pt(R+12,i*15);bulbs+=`<circle class="rw-b b${i%2}" cx="${bx}" cy="${by}" r="3.4"/>`;
-  });
-  return `<div class="rw-wheel" id="g4-wheel"><svg viewBox="-200 -200 400 400"><defs><linearGradient id="rwg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff0a8"/><stop offset=".5" stop-color="#d9971a"/><stop offset="1" stop-color="#fff0a8"/></linearGradient><radialGradient id="rwh" cx=".35" cy=".3"><stop offset="0" stop-color="#fff6c8"/><stop offset=".55" stop-color="#f0b72a"/><stop offset="1" stop-color="#8a5200"/></radialGradient></defs><circle r="198" fill="url(#rwg)"/><circle r="188" fill="#241050"/>${bulbs}${wedge}${cars}<circle r="${r0+4}" fill="#241050"/><circle r="${r0}" fill="url(#rwh)" stroke="#fff3b0" stroke-width="2"/><path d="M0 -17 L5 -5 L18 -5 L8 3 L12 16 L0 8 L-12 16 L-8 3 L-18 -5 L-5 -5Z" fill="#7a3a00"/></svg></div><div class="rw-ptr"><svg viewBox="-16 -6 32 44"><defs><linearGradient id="rwp" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff6c8"/><stop offset="1" stop-color="#d08a10"/></linearGradient></defs><path d="M0 36 L-13 6 Q0 -6 13 6Z" fill="url(#rwp)" stroke="#7a4a00" stroke-width="1.5"/><circle cx="0" cy="10" r="4.5" fill="#e5304f"/></svg></div>`;
+const carH=i=>`<svg viewBox="-46 -24 92 48" aria-hidden="true"><g transform="rotate(90)">${carG(i)}</g></svg>`;
+function order(){if(CF.wheel)return CF.wheel;const n=CF.cars.length,q=CF.slots.slice(),out=[];let i=0;while(out.length<24){if(q[i%n]>0){out.push(i%n);q[i%n]--}i++}return out}
+/* 24 tiles around a rectangle: 8 across the top, 4 down the right, 8 back along the bottom, 4 up the left */
+const portrait=()=>matchMedia('(max-aspect-ratio:1/1)').matches;
+function cell(i){const C=portrait()?6:8,R=portrait()?8:6;if(i<C)return [i+1,1];if(i<C+R-2)return [C,i-C+2];if(i<2*C+R-2)return [C-(i-(C+R-2)),R];return [1,R-1-(i-(2*C+R-2))]}
+function tilesHTML(){
+  return order().map((c,i)=>{const [col,row]=cell(i);return `<div class="rq-t" data-i="${i}" data-c="${c}" style="grid-column:${col};grid-row:${row};--c:${V[c].c}"><span class="rq-ic">${carH(c)}</span>${i===0?'<em>START</em>':''}</div>`}).join('');
 }
-const sel=()=>{$$('.g4-cp').forEach(b=>b.classList.toggle('on',+b.dataset.c===pick));const n=$('#g4-cn');if(n)n.textContent=CF.cars[pick].toUpperCase();const o=$('#g4-co');if(o)o.textContent=x2(CF.pay[pick])};
-function optsHTML(){return CF.cars.map((n,i)=>`<button class="g4-cp ${i===pick?'on':''}" data-c="${i}" style="--c:${V[i].c}"><i class="rw-ic">${carSVG(i)}</i><b>${n}</b><small>${x2(CF.pay[i])}</small></button>`).join('')}
+function optsHTML(){return CF.cars.map((n,i)=>`<button class="g4-cp ${i===pick?'on':''}" data-c="${i}" style="--c:${V[i].c}"><i class="rw-ic">${carH(i)}</i><b>${n}</b><small>${x2(CF.pay[i])}</small></button>`).join('')}
+function centerHTML(){return `<div class="rq-me"><i id="rq-meic">${carH(pick)}</i><span><small>YOUR VEHICLE</small><b id="g4-cn">—</b><em>PAYS <u id="g4-co">—</u></em></span></div><div class="rq-last"><small>LAST WINNER</small><b id="g4-cw">—</b></div><div class="rq-win" id="rw-win"></div>`}
+const sel=()=>{$$('.g4-cp').forEach(b=>b.classList.toggle('on',+b.dataset.c===pick));$$('.rq-t').forEach(t=>t.classList.toggle('mine',+t.dataset.c===pick));const n=$('#g4-cn');if(n)n.textContent=CF.cars[pick].toUpperCase();const o=$('#g4-co');if(o)o.textContent=x2(CF.pay[pick]);const m=$('#rq-meic');if(m)m.innerHTML=carH(pick)};
 function mount(){
-  $('#rw-left').innerHTML=wheelHTML();$('#rw-opts').innerHTML=optsHTML();
-  $$('.g4-cp').forEach(b=>b.onclick=()=>{if(busy)return;pick=+b.dataset.c;sel();sfx.click()});sel();
+  $('#rq-board').innerHTML=tilesHTML()+`<div class="rq-center">${centerHTML()}</div>`;$('#rq-opts').innerHTML=optsHTML();
+  $$('.g4-cp').forEach(b=>b.onclick=()=>{if(busy||spinning)return;pick=+b.dataset.c;sel();sfx.click()});sel();
+  const t=$(`.rq-t[data-i="${pos}"]`);if(t)t.classList.add('cur');
 }
-function fit(){const st=$('#game-stage'),box=$('#rw-left');if(!st||!box)return;const H=st.clientHeight,W=st.clientWidth;const s=Math.max(120,Math.min(H-10,Math.floor(W*(W>H?.52:.96))));box.style.setProperty('--wr',s+'px')}
+const light=i=>{$$('.rq-t.cur,.rq-t.tr1,.rq-t.tr2').forEach(e=>e.classList.remove('cur','tr1','tr2'));[['cur',0],['tr1',-1],['tr2',-2]].forEach(([c,d])=>{const e=$(`.rq-t[data-i="${(i+d+48)%24}"]`);if(e)e.classList.add(c)})};
 async function play(){
   await instant({car:pick},async r=>{
-    const w=$('#g4-wheel');w.querySelectorAll('.rw-w.hit').forEach(e=>e.classList.remove('hit'));spinning=true;document.body.classList.add('rw-spin');
-    const target=360*6-(r.segment*15);rot=Math.ceil(rot/360)*360+target;
-    w.style.transition='transform 4.6s cubic-bezier(.12,.62,.08,1)';w.style.transform=`rotate(${rot}deg)`;
-    let k=0;const iv=setInterval(()=>{sfx.tick(k++%7)},120);await sleep(4700);clearInterval(iv);sfx.flip();
-    spinning=false;document.body.classList.remove('rw-spin');
-    const hit=w.querySelector(`.rw-w[data-i="${r.segment}"]`);if(hit)hit.classList.add('hit');
+    $$('.rq-t.hit').forEach(e=>e.classList.remove('hit'));$('#rw-win')?.classList.remove('on');
+    spinning=true;document.body.classList.add('rw-spin');
+    const target=r.segment,start=pos,steps=24*3+((target-start+24)%24||24),dur=5200,t0=performance.now();let last=-1;
+    await new Promise(res=>{(function f(now){
+      const u=Math.min(1,(now-t0)/dur),e=u<.12?(u/.12)*(u/.12)*.03:.03+(1-Math.pow(1-(u-.12)/.88,3.2))*.97;   /* slow start from the first tile, then faster, then easing to the stop */
+      const k=Math.floor(start+e*steps);if(k!==last){last=k;light(k%24);sfx.tick(k%7)}
+      if(u<1)requestAnimationFrame(f);else res()})(performance.now())});
+    pos=target;light(pos);spinning=false;document.body.classList.remove('rw-spin');sfx.flip();
+    const hit=$(`.rq-t[data-i="${target}"]`);if(hit)hit.classList.add('hit');
     $('#g4-cw').textContent=CF.cars[r.winner].toUpperCase();
-    const bn=$('#rw-win');if(bn){bn.innerHTML=`<i>${carSVG(r.winner)}</i><span><small>${r.winner===pick?'YOU WIN':'WINNER'}</small><b>${CF.cars[r.winner]}</b></span>`;bn.classList.add('on');setTimeout(()=>bn.classList.remove('on'),2600)}
-  },()=>$('#g4-wheel'));
+    const bn=$('#rw-win');if(bn){bn.innerHTML=`<i>${carH(r.winner)}</i><span><small>${r.winner===pick?'YOU WIN':'WINNER'}</small><b>${CF.cars[r.winner]}</b></span>`;bn.classList.add('on');setTimeout(()=>bn.classList.remove('on'),2800)}
+  },()=>$('#rq-board'));
 }
 Games.rally={open(){
-  pick=0;rot=0;$('#extra-controls').innerHTML='';document.body.classList.add('rw-mode');
-  stage(`<div class="rw"><div class="rw-left" id="rw-left"></div><div class="rw-right"><div class="rw-bar"><span>YOUR VEHICLE <b id="g4-cn">—</b></span><span>PAYS <b id="g4-co">—</b></span><span>LAST <b id="g4-cw">—</b></span></div><div class="rw-opts" id="rw-opts"></div></div><div class="rw-win" id="rw-win"></div></div>`);
+  pick=0;pos=0;spinning=false;$('#extra-controls').innerHTML='';document.body.classList.add('rw-mode');
+  stage(`<div class="rq"><div class="rq-board" id="rq-board"></div><div class="rq-opts" id="rq-opts"></div></div>`);
   actions('<button class="btn-gold big" id="g4-go">SPIN</button>');$('#g4-go').onclick=play;
-  mount();ro?.disconnect();ro=new ResizeObserver(fit);ro.observe($('#game-stage'));fit();
-  cfg4().then(c=>{CF=c.rally;if($('#rw-left')){mount();fit()}}).catch(()=>{});
-  message('Pick a vehicle, then spin the wheel.');
-},close(){ro?.disconnect();document.body.classList.remove('rw-mode')},refresh(){const g=$('#g4-go');if(g){g.disabled=busy;$$('.g4-cp').forEach(b=>b.disabled=busy)}}};
+  mount();
+  cfg4().then(c=>{CF=c.rally;if($('#rq-board')){mount()}}).catch(()=>{});
+  message('Pick a vehicle, then spin. The light runs round the track and stops on the winner.');
+},close(){document.body.classList.remove('rw-mode')},refresh(){const g=$('#g4-go');if(g){g.disabled=busy;$$('.g4-cp').forEach(b=>b.disabled=busy)}}};
 })();
 })();

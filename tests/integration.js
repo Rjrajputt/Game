@@ -50,7 +50,7 @@ d=await api('/api/login',{id:String(gid),password:g.password},'gs4');d=await api
 const adm=await api('/api/admin/players?q='+gid,null,'admin');ok(adm.players.length===1&&adm.players[0].uid===gid,'admin finds the quick-play player');
 const adminUid=db.prepare("SELECT uid FROM users WHERE role='admin' LIMIT 1").get();if(adminUid&&adminUid.uid){d=await api('/api/login',{id:String(adminUid.uid),password:'TestAdminPassword_42!'},'gs5');ok(d.status===401,'admins cannot sign in by player ID');}}
 const playKey=randomUUID(),body={game:'plinko',bet:100,risk:'medium'};[a,b]=await Promise.all([api('/api/play',body,'p',playKey),api('/api/play',body,'p',playKey)]);ok(a.round.id===b.round.id&&a.balance===b.balance,'concurrent duplicate bet single settlement');ok(a.round.path.length===12,'plinko path present');
-for(const game of ['dragon','safari','tiger','buffalo','forest','egypt']){d=await api('/api/play',{game,bet:1});ok(d.status===200&&d.round.status==='done',game+' completes');}
+for(const game of ['dragon','safari','tiger','buffalo','forest','egypt','kemet','climber']){d=await api('/api/play',{game,bet:1});ok(d.status===200&&d.round.status==='done',game+' completes');}
 {const bal0=(await api('/api/me')).user.balance;
 d=await api('/api/play',{game:'trio',bet:100});ok(d.status===200&&d.round.status==='active'&&d.round.dealer.every(x=>x===null)&&d.round.player.length===3,'trio ante hides house cards');const tid=d.round.id;
 d=await api('/api/action',{id:tid,action:'hit'});ok(d.status===400,'trio rejects unknown action');

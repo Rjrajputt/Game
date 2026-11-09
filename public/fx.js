@@ -95,6 +95,7 @@ const sfx=(()=>{
       big(){this.sc.concat(this.sc.map(f=>f*2)).forEach((f,i)=>tone(f,.7,{vol:.08,at:i*.07}));noise(1.4,{vol:.03,lo:3000,to:7000,type:'highpass'})}
     }
   };
+  PROF.kemet=PROF.egypt;PROF.climber=PROF.buffalo;
   let P=null;
   const wrap=n=>(...a)=>(P&&P[n]?P[n]:D[n]).apply(P,a);
   return {

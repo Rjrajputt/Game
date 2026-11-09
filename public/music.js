@@ -146,6 +146,7 @@ const Music=(()=>{
       pad:{p:'x...............',w:'triangle',v:.05,a:1,d:16,oct:0,cut:2200},
       bass:{p:'x...............',w:'sine',v:.16,oct:-24,d:12},
       lead:{p:['x.x.x.x.x.x.x.x.','x.x.x.xxx.x.x.x.'],w:'sine',v:.1,oct:12,d:3,src:'chord',cut:5000}};
+  THEMES.kemet=Object.assign({},THEMES.egypt,{root:53,bpm:80,seed:221});THEMES.climber=Object.assign({},THEMES.buffalo,{root:50,scale:[0,2,4,7,9],bpm:100,seed:223});
   const pick=(p,bar)=>Array.isArray(p)?p[bar%p.length]:p;
 
   function bar(T,b){/* cached 8-bar melody for the theme */

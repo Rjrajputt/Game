@@ -19,7 +19,7 @@ d=await api('/api/jackpots',null,'a');ok(d.status===200&&d.minBet===50&&d.mult.m
  const rtp=paid/(n*100);ok(rtp>.006&&rtp<.02,'jackpots return about 1.2% ('+(rtp*100).toFixed(2)+'%)');D.close();D2.close();}
 for(let i=0;i<40;i++){const r=await api('/api/play',{game:'dragon',bet:i<20?10:100},'a');ok(r.status===200||r.status===201,'slot spin');if(i<20)ok(!r.round.jackpot,'no jackpot at bet 10');}
 /* paytables: three games in the bull style, three in the cat style */
-{ok(JSON.stringify(E.STYLE)===JSON.stringify({dragon:'bull',safari:'bull',tiger:'bull',buffalo:'cat',egypt:'cat',forest:'cat'}),'three bull-style and three cat-style games');
+{ok(JSON.stringify(E.STYLE)===JSON.stringify({dragon:'bull',safari:'bull',tiger:'bull',buffalo:'cat',egypt:'cat',forest:'cat',kemet:'cat',climber:'bull'}),'four bull-style and four cat-style games');
  for(const g of Object.keys(E.STYLE)){const P=E.PAYS[g];ok(E.ORDER.length===8&&E.ORDER.every(s=>P[s]&&P[s].length===3),g+': eight paying symbols with a 3/4/5 prize');
   ok(JSON.stringify(P[3])===(E.STYLE[g]==='bull'?'[35,80,300]':'[35,80,650]'),g+': the 35 / 80 symbol pays 300 (bull) or 650 (cat) for five');
   ok(E.ORDER.every((s,i)=>i===0||P[s][2]>=P[E.ORDER[i-1]][2]&&P[s][0]>=P[E.ORDER[i-1]][0]),g+': prizes rise with the symbol');
@@ -32,7 +32,7 @@ for(let i=0;i<40;i++){const r=await api('/api/play',{game:'dragon',bet:i<20?10:1
 {for(const g of Object.keys(E.STYLE))for(const [tier,n] of [['minor',3],['major',4],['grand',5]]){const r=E.slots(g,100,null,undefined,{jp:tier});const j=r.jackpot;ok(j&&j.tier===tier&&j.count===n&&j.amount===100*E.JACKPOT_X[tier],g+' '+tier+': '+n+' tiles');
    let tiles=0;for(let c=0;c<5;c++)for(let q=0;q<3;q++)if(r.grid[c][q]===10)tiles++;ok(tiles===n&&Array.from({length:n},(_,c)=>r.grid[c][E.LINES[j.line][c]]).every(x=>x===10),g+': tiles sit on one payline from reel 1');ok(r.payout>=j.amount,'the prize is in the payout');}
  let tease=0;for(let i=0;i<60000;i++){const r=E.slots('dragon',10);ok(!r.grid.flat().includes(10)&&!r.jackpot,'no jackpot tile at bet 10');}
- for(let i=0;i<60000;i++){const r=E.slots(['dragon','safari','tiger','buffalo','forest','egypt'][i%6],100);const n=r.grid.flat().filter(x=>x===10).length;if(n)tease++;ok(n<=2&&!r.jackpot,'teaser tiles are one or two, never three');}
+ for(let i=0;i<60000;i++){const r=E.slots(['dragon','safari','tiger','buffalo','forest','egypt','kemet','climber'][i%8],100);const n=r.grid.flat().filter(x=>x===10).length;if(n)tease++;ok(n<=2&&!r.jackpot,'teaser tiles are one or two, never three');}
  ok(tease>1500&&tease<6000,'one or two tiles tease now and then ('+tease+')');
  for(let i=0;i<2000;i++){const r=E.slots('safari',100,i%5,undefined,{jp:'grand'});ok(!r.jackpot&&!r.grid.flat().includes(10),'free spins never carry the jackpot tile');}
  const ev=E.slots('dragon',100,null,undefined,{jp:'grand'}).grid;ok(E.evaluateSlots(ev,100).payout>=0,'tiles break lines but never crash the evaluator');}

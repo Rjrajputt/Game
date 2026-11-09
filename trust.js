@@ -3,7 +3,7 @@
 const G3=require('./games3');
 const G4=require('./games4');
 const LIVE_OPEN=['roulette','dragontiger','updown'];
-const SOLO=['dragon','safari','tiger','buffalo','forest','egypt','crash','chicken','plinko','blackjack','trio','mines','tower','hilo','dice','limbo','coin','wheel','keno','scratch','fruit','andar','baccarat','sicbo','poker','patti','muflis','jokerpatti','redblack','war','jhandi','horse','rally'];
+const SOLO=['dragon','safari','tiger','buffalo','forest','egypt','kemet','climber','crash','chicken','plinko','blackjack','trio','mines','tower','hilo','dice','limbo','coin','wheel','keno','scratch','fruit','andar','baccarat','sicbo','poker','patti','muflis','jokerpatti','redblack','war','jhandi','horse','rally'];
 const mask=(name,uid)=>(String(name||'Player').replace(/[^\p{L}\p{N} ]/gu,'').trim().slice(0,3)||'Pla')+'***'+String(uid).slice(-2);
 const short=id=>String(id).slice(0,8);
 module.exports=function mountTrust(app,{db,auth,admin,fail,GAME_NAMES}){
