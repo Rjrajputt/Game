@@ -1,17 +1,14 @@
-# secrets and private data — never commit these
-pointer-private.pem
-*.pem
-*.jks
-*.keystore
-admin-setup.json
-.env
+node_modules/
+.cache/
 data/
 backups/
+.env
 *.sqlite
 *.sqlite-wal
 *.sqlite-shm
-# generated
-node_modules/
-.cache/
+*.jks
+*.keystore
 android/build/
 *.apk
+*.idsig
+tests/screenshots/

@@ -560,8 +560,8 @@ BANNERS.push(
 );
 Object.assign(RULES,{
  andar:'<p>One <b>joker</b> card is turned up. Cards are then dealt one at a time — first to <b>Andar</b>, then <b>Bahar</b>, and so on — from one shuffled 52-card deck until a card of the joker\'s rank appears. The side that receives it wins.</p><ul><li>Pick Andar or Bahar, then press DEAL.</li><li>Andar is dealt first, so it wins slightly more often (51.5%). Its payout is a little lower to keep both sides equal for the player.</li><li>Win = bet × the multiplier shown on your side. Everything is decided by the server.</li></ul>',
- baccarat:'<p>Standard punto banco with 8 decks. Bet on <b>Player</b>, <b>Banker</b> or <b>Tie</b>. The hand closest to 9 wins; tens and picture cards count 0, an ace counts 1. Third-card rules are the standard ones.</p><ul><li>Player pays 2× (1:1).</li><li>Banker pays 1.95× (1:1 minus 5% commission).</li><li>Tie pays 9× (8:1). If the hands tie, a Player or Banker bet is returned.</li></ul>',
- sicbo:'<p>Three dice are rolled. Choose one bet, then ROLL.</p><ul><li><b>Small</b> (total 4–10) and <b>Big</b> (11–17) pay 2×. Any triple makes both lose.</li><li><b>Number</b> 1–6: pays 2× if one die matches, 3× for two, 4× for three.</li><li><b>Total</b> 4–17: pays the amount shown on the button (up to 61×).</li><li><b>Any triple</b> pays 31×.</li></ul>',
+ baccarat:'<p>Standard punto banco with 8 decks. Bet on <b>Player</b>, <b>Banker</b> or <b>Tie</b>. The hand closest to 9 wins; tens and picture cards count 0, an ace counts 1. Third-card rules are the standard ones.</p><ul><li>Player pays 1 to 1 (bet 100, get 200).</li><li>Banker pays 0.95 to 1 (1 to 1 minus 5% commission: bet 100, get 195).</li><li>Tie pays 8 to 1 (bet 100, get 900). If the hands tie, a Player or Banker bet is returned.</li><li>Player Pair / Banker Pair pay 11 to 1: the first two cards of that hand have the same rank (bet 100, get 1,200).</li><li>You can bet on several zones in the same round: tap a zone to add a chip, UNDO or CLEAR to change.</li></ul><p><b>How to read the odds:</b> “X to 1” means you win X times your bet <i>and</i> your stake comes back. Example: bet 100 on an 8 to 1 win, you get 900 back (800 profit).</p>',
+ sicbo:'<p>Three dice are rolled. Place chips on as many bets as you like, then ROLL. Tabs: Main, Number, Double · Triple, Two Dice, Total.</p><ul><li><b>Small</b> (total 4–10), <b>Big</b> (11–17), <b>Odd</b> and <b>Even</b> pay 1 to 1. Any triple makes all four lose.</li><li><b>Number</b> 1–6: pays 1 to 1 if one die matches, 2 to 1 for two dice, 3 to 1 for three.</li><li><b>Specific double</b> (two or more dice show that number) pays 10 to 1.</li><li><b>Specific triple</b> (all three dice show that number) pays 180 to 1.</li><li><b>Any triple</b> pays 30 to 1.</li><li><b>Two dice</b> (both numbers appear among the dice) pays 5 to 1.</li><li><b>Total</b> 4–17: pays the odds shown on the button (up to 60 to 1).</li></ul><p><b>How to read the odds:</b> “X to 1” means you win X times your bet <i>and</i> your stake comes back. Example: bet 100 on an 8 to 1 win, you get 900 back (800 profit).</p>',
  poker:'<p>Jacks-or-better video poker. You are dealt five cards. Tap the cards you want to <b>HOLD</b>, then press DRAW: the others are replaced once. The final hand is paid by the table above the cards (bet × multiplier).</p><ul><li>Royal flush 500×, straight flush 50×, four of a kind 25×, full house 7×, flush 5×, straight 4×, three of a kind 3×, two pair 2×, jacks or better 1×.</li><li>A pair of tens or lower pays nothing.</li><li>The replacement cards are fixed by the server when the hand is dealt, so holding or discarding cannot change what comes.</li></ul>'
 });
 let C3=null;async function cfg3(){return C3||(C3=await api('/api/games3'))}
@@ -598,45 +598,95 @@ function open(){
 Games.andar={open,close(){},refresh:()=>{const g=$('#ab-go');if(g){g.disabled=busy;$('#ab-sa').disabled=busy;$('#ab-sb').disabled=busy}}};
 })();
 
+/* ===== multi-zone stakes shared by Baccarat and Sic Bo: tap a zone = one chip of the selected amount, like a real table ===== */
+function Stakes(onChange){
+  const st={},hist=[];
+  const total=()=>Object.values(st).reduce((a,b)=>a+b,0);
+  return {st,total,
+    add(k){if(busy)return false;if(total()+bet>me.balance){toast('Not enough VC for that chip.');return false}
+      if((st[k]||0)+bet>10000||total()+bet>50000){toast('Table limit reached for this bet.');return false}
+      st[k]=(st[k]||0)+bet;hist.push([k,bet]);sfx.chip&&sfx.chip();onChange();return true},
+    undo(){if(busy||!hist.length)return;const [k,v]=hist.pop();st[k]-=v;if(st[k]<=0)delete st[k];onChange()},
+    clear(){if(busy)return;for(const k in st)delete st[k];hist.length=0;onChange()},
+    hasHist:()=>hist.length>0};
+}
+const stakeBadge=(el,v)=>{let s=el.querySelector('.zst');if(v>0){if(!s){s=document.createElement('i');s.className='zst';el.appendChild(s)}s.textContent=v>=10000?(v/1000)+'K':v>=1000?(v/1000).toFixed(v%1000?1:0)+'K':v}else if(s)s.remove();el.classList.toggle('on',v>0)};
+
 /* ================= BACCARAT ================= */
 (function(){
-let pick='player';
 const val=c=>c.r>=10?0:c.r;
-function sel(){$$('.bc-zones button').forEach(b=>b.classList.toggle('on',b.dataset.z===pick));$('#bc-pick').textContent=pick.toUpperCase()}
+const ZONES=[['player','PLAYER','1 to 1'],['tie','TIE','8 to 1'],['banker','BANKER','0.95 to 1'],['ppair','PLAYER PAIR','11 to 1'],['bpair','BANKER PAIR','11 to 1']];
+const S=Stakes(()=>paint());
+function paint(){
+  $$('.bc-zones button').forEach(b=>stakeBadge(b,S.st[b.dataset.z]||0));
+  const t=S.total();const tt=$('#bc-pick');if(tt)tt.textContent=t?fmt(t)+' VC':'—';
+  const g=$('#bc-go');if(g)g.disabled=busy||!t;
+  const u=$('#bc-undo'),c=$('#bc-clear');if(u)u.disabled=busy||!S.hasHist();if(c)c.disabled=busy||!t;
+}
 async function play(){
-  await instant({pick},async r=>{
-    $('#bc-pc').innerHTML='';$('#bc-bc').innerHTML='';$('#bc-pt').textContent='0';$('#bc-bt').textContent='0';$$('.bc-side').forEach(s=>s.classList.remove('win'));
+  const bets=ZONES.filter(z=>S.st[z[0]]).map(z=>({pick:z[0],amount:S.st[z[0]]}));
+  if(!bets.length){message('Tap a zone to place chips first.');return}
+  const total=S.total();
+  await instant({bets,bet:total},async r=>{
+    $('#bc-pc').innerHTML='';$('#bc-bc').innerHTML='';$('#bc-pt').textContent='0';$('#bc-bt').textContent='0';$$('.bc-side').forEach(s=>s.classList.remove('win'));$$('.bc-zones button').forEach(b=>b.classList.remove('won','push','lost'));
     const seq=[['p',r.player[0]],['b',r.banker[0]],['p',r.player[1]],['b',r.banker[1]]];if(r.player[2])seq.push(['p',r.player[2]]);if(r.banker[2])seq.push(['b',r.banker[2]]);
-    let tp=0,tb=0;
-    for(const [w,c] of seq){$(w==='p'?'#bc-pc':'#bc-bc').insertAdjacentHTML('beforeend',cardHTML(c,'deal'));sfx.card();if(w==='p'){tp=(tp+val(c))%10;$('#bc-pt').textContent=tp}else{tb=(tb+val(c))%10;$('#bc-bt').textContent=tb}await sleep(seq.indexOf(seq.find(x=>x[1]===c))<4?330:620)}
+    let tp=0,tb=0,n=0;
+    for(const [w,c] of seq){$(w==='p'?'#bc-pc':'#bc-bc').insertAdjacentHTML('beforeend',cardHTML(c,'deal'));sfx.card();if(w==='p'){tp=(tp+val(c))%10;$('#bc-pt').textContent=tp}else{tb=(tb+val(c))%10;$('#bc-bt').textContent=tb}await sleep(n++<4?330:620)}
     await sleep(250);
     if(r.outcome!=='tie')$('.bc-side.'+(r.outcome==='player'?'p':'b')).classList.add('win');
-    message(r.outcome==='tie'?'It is a tie':(r.outcome==='player'?'Player':'Banker')+' wins');
+    (r.bets||[]).forEach(x=>{const b=$('.bc-zones button[data-z="'+x.pick+'"]');if(b)b.classList.add(x.m>1?'won':x.m===1?'push':'lost')});
+    message(r.label||'Round complete');
   },()=>$('.bc-side.p'));
+  paint();
 }
 function open(){
-  pick='player';$('#extra-controls').innerHTML='';
-  stage(hud(['PLAYER','bc-pt','0'],['YOUR BET','bc-pick','PLAYER'],['BANKER','bc-bt','0'])+
+  S.clear();$('#extra-controls').innerHTML='';
+  stage(hud(['PLAYER','bc-pt','0'],['TOTAL BET','bc-pick','—'],['BANKER','bc-bt','0'])+
    `<div class="bc"><div class="bc-side p"><span class="bc-tag">PLAYER</span><div class="bc-cards" id="bc-pc"></div></div><div class="bc-side b"><span class="bc-tag">BANKER</span><div class="bc-cards" id="bc-bc"></div></div></div>
-    <div class="bc-zones"><button data-z="player" class="on"><b>PLAYER</b><small>pays 2×</small></button><button data-z="tie"><b>TIE</b><small>pays 9×</small></button><button data-z="banker"><b>BANKER</b><small>pays 1.95×</small></button></div>`);
-  actions('<button class="btn-gold big" id="bc-go">DEAL</button>');
-  $('#bc-go').onclick=play;$$('.bc-zones button').forEach(b=>b.onclick=()=>{if(busy)return;pick=b.dataset.z;sel();sfx.click()});
-  message('Choose Player, Banker or Tie, then deal.');
+    <div class="bc-zones">${ZONES.slice(0,3).map(z=>`<button data-z="${z[0]}"><b>${z[1]}</b><small>${z[2]}</small></button>`).join('')}</div>
+    <div class="bc-zones bc-pairs">${ZONES.slice(3).map(z=>`<button data-z="${z[0]}"><b>${z[1]}</b><small>${z[2]}</small></button>`).join('')}</div>`);
+  actions('<button class="btn-outline" id="bc-undo">UNDO</button><button class="btn-outline" id="bc-clear">CLEAR</button><button class="btn-gold big" id="bc-go">DEAL</button>');
+  $('#bc-go').onclick=play;$('#bc-undo').onclick=()=>{S.undo();sfx.click()};$('#bc-clear').onclick=()=>{S.clear();sfx.click()};
+  $$('.bc-zones button').forEach(b=>b.onclick=()=>{S.add(b.dataset.z);$$('.bc-zones button').forEach(x=>x.classList.remove('won','push','lost'))});
+  paint();message('Tap Player, Banker, Tie or a Pair to place chips (tap again to add more), then deal.');
 }
-Games.baccarat={open,close(){},refresh:()=>{const g=$('#bc-go');if(g){g.disabled=busy;$$('.bc-zones button').forEach(b=>b.disabled=busy)}}};
+Games.baccarat={open,close(){},refresh:paint};
 })();
 
 /* ================= SIC BO ================= */
 (function(){
-let pick={type:'big',value:0},TP={4:61,5:31,6:18,7:13,8:9,9:7,10:7,11:7,12:7,13:9,14:13,15:18,16:31,17:61};
+let TP={4:61,5:31,6:18,7:13,8:9,9:7,10:7,11:7,12:7,13:9,14:13,15:18,16:31,17:61},tab='main';
 const PIPS={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
 const die=v=>Array.from({length:9},(_,i)=>`<i class="${PIPS[v].includes(i)?'p':''}"></i>`).join('');
-const label=p=>p.type==='big'?'BIG 11–17':p.type==='small'?'SMALL 4–10':p.type==='triple'?'ANY TRIPLE':p.type==='number'?'NUMBER '+p.value:'TOTAL '+p.value;
-const pays=p=>p.type==='big'||p.type==='small'?'2×':p.type==='triple'?'31×':p.type==='number'?'2× · 3× · 4×':TP[p.value]+'×';
-function sel(){$$('.sb-picks button').forEach(b=>b.classList.toggle('on',b.dataset.p===pick.type&&(+b.dataset.v||0)===pick.value));$('#sb-bet').textContent=label(pick);$('#sb-pays').textContent=pays(pick)}
+const key=(t,v)=>t+':'+(v||0);
+const S=Stakes(()=>paint());
+const six=[1,2,3,4,5,6];
+const COMBOS=[];for(let a=1;a<=6;a++)for(let b=a+1;b<=6;b++)COMBOS.push(a*10+b);
+function zonesFor(t){
+  if(t==='main')return [['small',0,'SMALL','4–10 · 1 to 1'],['big',0,'BIG','11–17 · 1 to 1'],['odd',0,'ODD','1 to 1'],['even',0,'EVEN','1 to 1'],['triple',0,'ANY TRIPLE','30 to 1']];
+  if(t==='num')return six.map(n=>['number',n,n,'1 · 2 · 3 to 1']);
+  if(t==='dbl')return six.map(n=>['double',n,n+'·'+n,'double 10 to 1']).concat(six.map(n=>['trip',n,n+'·'+n+'·'+n,'triple 180 to 1']));
+  if(t==='cmb')return COMBOS.map(c=>['combo',c,Math.floor(c/10)+' · '+c%10,'5 to 1']);
+  return Object.keys(TP).map(n=>['total',+n,n,(TP[n]-1)+' to 1']);
+}
+const TABS=[['main','MAIN'],['num','NUMBER'],['dbl','DOUBLE · TRIPLE'],['cmb','TWO DICE'],['tot','TOTAL']];
+const inTab=(t,k)=>{const ty=k.split(':')[0];return t==='main'?['small','big','odd','even','triple'].includes(ty):t==='num'?ty==='number':t==='dbl'?ty==='double'||ty==='trip':t==='cmb'?ty==='combo':ty==='total'};
+function panel(){
+  $('#sb-zones').innerHTML=zonesFor(tab).map(z=>`<button data-t="${z[0]}" data-v="${z[1]}" class="z-${z[0]}"><b>${z[2]}</b><small>${z[3]}</small></button>`).join('');
+  $$('#sb-zones button').forEach(b=>b.onclick=()=>{S.add(key(b.dataset.t,+b.dataset.v));$$('.sb-die').forEach(d=>d.classList.remove('win'));$$('#sb-zones button').forEach(x=>x.classList.remove('won','lost'))});
+  paint();
+}
+function paint(){
+  $$('#sb-zones button').forEach(b=>stakeBadge(b,S.st[key(b.dataset.t,+b.dataset.v)]||0));
+  $$('.sb-tabs button').forEach(b=>{b.classList.toggle('cur',b.dataset.k===tab);b.classList.toggle('has',Object.keys(S.st).some(k=>inTab(b.dataset.k,k)))});
+  const t=S.total(),n=Object.keys(S.st).length;
+  const a=$('#sb-bet');if(a)a.textContent=t?fmt(t)+' VC':'—';const p=$('#sb-pays');if(p)p.textContent=n;
+  const g=$('#sb-go');if(g)g.disabled=busy||!t;const u=$('#sb-undo'),c=$('#sb-clear');if(u)u.disabled=busy||!S.hasHist();if(c)c.disabled=busy||!t;
+}
 async function play(){
-  const body={type:pick.type};if(pick.type==='number'||pick.type==='total')body.value=pick.value;
-  await instant(body,async r=>{
+  const bets=Object.keys(S.st).map(k=>{const [type,v]=k.split(':');return {type,value:+v||0,amount:S.st[k]}}).map(b=>b.value?b:{type:b.type,amount:b.amount});
+  if(!bets.length){message('Tap a zone to place chips first.');return}
+  await instant({bets,bet:S.total()},async r=>{
     $$('.sb-die').forEach(d=>d.classList.remove('win'));$('#sb-total').textContent='…';
     const ds=[0,1,2].map(i=>$('#sb-d'+i));ds.forEach(d=>d.classList.add('roll'));
     const t0=performance.now();let k=0;
@@ -644,24 +694,25 @@ async function play(){
     for(let i=0;i<3;i++){ds[i].classList.remove('roll');ds[i].innerHTML=die(r.dice[i]);sfx.chip();await sleep(260)}
     $('#sb-total').textContent=r.total+(r.triple?' · TRIPLE':'');
     if(r.multiplier>0)ds.forEach(d=>d.classList.add('win'));
+    const won=new Set((r.bets||[]).filter(x=>x.m>0).map(x=>key(x.type,x.value)));
+    $$('#sb-zones button').forEach(b=>{const kk=key(b.dataset.t,+b.dataset.v);if(S.st[kk])b.classList.add(won.has(kk)?'won':'lost')});
+    message(r.label||'Round complete');
   },()=>$('#sb-dice'));
+  paint();
 }
 function open(){
-  pick={type:'big',value:0};$('#extra-controls').innerHTML='';
-  const nums=[1,2,3,4,5,6].map(n=>`<button data-p="number" data-v="${n}"><b>${n}</b></button>`).join('');
-  const tots=Object.keys(TP).map(t=>`<button data-p="total" data-v="${t}"><b>${t}</b><small>${TP[t]}×</small></button>`).join('');
-  stage(hud(['YOUR BET','sb-bet','BIG 11–17'],['DICE TOTAL','sb-total','—'],['PAYS','sb-pays','2×'])+
-   `<div class="sb"><div class="sb-dice" id="sb-dice">${[0,1,2].map(i=>`<div class="sb-die" id="sb-d${i}">${die([2,5,6][i])}</div>`).join('')}</div>
-    <div class="sb-picks"><div class="sb-row"><button data-p="small"><b>SMALL</b><small>4–10 · 2×</small></button><button data-p="big" class="on"><b>BIG</b><small>11–17 · 2×</small></button><button data-p="triple"><b>ANY TRIPLE</b><small>31×</small></button></div>
-    <div class="sb-lab">NUMBER · pays 2× / 3× / 4×</div><div class="sb-row sb-nums">${nums}</div>
-    <div class="sb-lab">TOTAL</div><div class="sb-row sb-tot">${tots}</div></div></div>`);
-  actions('<button class="btn-gold big" id="sb-go">ROLL DICE</button>');
-  $('#sb-go').onclick=play;
-  $$('.sb-picks button').forEach(b=>b.onclick=()=>{if(busy)return;pick={type:b.dataset.p,value:+b.dataset.v||0};sel();sfx.click()});
-  cfg3().then(c=>{if(c.sicbo&&c.sicbo.total)TP=c.sicbo.total}).catch(()=>{});
-  message('Pick a bet, then roll.');
+  S.clear();tab='main';$('#extra-controls').innerHTML='';
+  stage(hud(['TOTAL BET','sb-bet','—'],['DICE TOTAL','sb-total','—'],['BETS','sb-pays','0'])+
+   `<div class="sb2"><div class="sb-dice" id="sb-dice">${[0,1,2].map(i=>`<div class="sb-die" id="sb-d${i}">${die([2,5,6][i])}</div>`).join('')}</div>
+    <div class="sb2-board"><div class="sb-tabs">${TABS.map(t=>`<button data-k="${t[0]}">${t[1]}</button>`).join('')}</div><div class="sb-zones" id="sb-zones"></div></div></div>`);
+  actions('<button class="btn-outline" id="sb-undo">UNDO</button><button class="btn-outline" id="sb-clear">CLEAR</button><button class="btn-gold big" id="sb-go">ROLL DICE</button>');
+  $('#sb-go').onclick=play;$('#sb-undo').onclick=()=>{S.undo();sfx.click()};$('#sb-clear').onclick=()=>{S.clear();sfx.click()};
+  $$('.sb-tabs button').forEach(b=>b.onclick=()=>{tab=b.dataset.k;sfx.click();panel()});
+  panel();
+  cfg3().then(c=>{if(c.sicbo&&c.sicbo.total){TP=c.sicbo.total;if(tab==='tot')panel()}}).catch(()=>{});
+  message('Tap zones to place chips on as many bets as you like, then roll.');
 }
-Games.sicbo={open,close(){},refresh:()=>{const g=$('#sb-go');if(g){g.disabled=busy;$$('.sb-picks button').forEach(b=>b.disabled=busy)}}};
+Games.sicbo={open,close(){},refresh:paint};
 })();
 
 /* ================= ROYAL POKER ================= */

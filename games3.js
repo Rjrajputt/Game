@@ -49,36 +49,70 @@ function baccaratDeal(){
   const p=tot(P),b=tot(B);
   return {player:P,banker:B,pTotal:p,bTotal:b,outcome:p>b?'player':b>p?'banker':'tie'};
 }
-const BAC_PAY={player:2,banker:1.95,tie:9}; /* total returned per 1 staked, stake included */
-function baccaratStart(body){
-  const pick=body.pick;if(!BAC_PAY[pick])throw err('Choose Player, Banker or Tie.');
-  const d=baccaratDeal(),name={player:'Player',banker:'Banker',tie:'Tie'};let m=0,label;
-  const score=d.pTotal+' to '+d.bTotal;
-  if(d.outcome===pick){m=BAC_PAY[pick];label=name[pick]+' '+(pick==='tie'?'tie '+score:'wins '+score)+' — '+m+'×';}
-  else if(d.outcome==='tie'){m=1;label='Tie '+score+' — your bet is returned';}
-  else label=name[d.outcome]+' wins '+score+' — no win';
-  return {state:{...d,pick,multiplier:m,label},status:'done',_m:m};
+const BAC_PAY={player:2,banker:1.95,tie:9,ppair:12,bpair:12}; /* total returned per 1 staked, stake included */
+const BAC_NAME={player:'Player',banker:'Banker',tie:'Tie',ppair:'Player pair',bpair:'Banker pair'};
+const isPair=h=>h.length>=2&&h[0].r===h[1].r;
+/* one bet per zone, any number of zones in the same round (like a real table). Player/Banker are returned on a tie. */
+function bacReturn(pick,d){
+  if(pick==='ppair')return isPair(d.player.slice(0,2))?BAC_PAY.ppair:0;
+  if(pick==='bpair')return isPair(d.banker.slice(0,2))?BAC_PAY.bpair:0;
+  if(d.outcome===pick)return BAC_PAY[pick];
+  if(d.outcome==='tie'&&(pick==='player'||pick==='banker'))return 1;
+  return 0;
+}
+function baccaratStart(body,bet){
+  let list=body.bets;
+  if(!Array.isArray(list))list=[{pick:body.pick,amount:bet}];
+  if(!list.length||list.length>5)throw err('Place a bet on Player, Banker, Tie or a Pair.');
+  const seen=new Set();let sum=0;
+  for(const b of list){if(!b||!BAC_PAY[b.pick])throw err('Unknown Baccarat bet.');if(seen.has(b.pick))throw err('One stake per bet zone.');seen.add(b.pick);if(!Number.isInteger(b.amount)||b.amount<=0)throw err('Invalid stake.');sum+=b.amount}
+  if(sum!==bet)throw err('Your stakes must add up to the bet.');
+  const d=baccaratDeal(),score=d.pTotal+' to '+d.bTotal;
+  const res=list.map(b=>({pick:b.pick,amount:b.amount,m:bacReturn(b.pick,d)}));
+  const pay=res.reduce((a,r)=>a+payRound(r.amount*r.m),0);
+  const parts=res.map(r=>BAC_NAME[r.pick]+(r.m>1?' won '+r.m+'×':r.m===1?' returned':' lost'));
+  const head=d.outcome==='tie'?'Tie '+score:(d.outcome==='player'?'Player':'Banker')+' wins '+score;
+  const pairs=[isPair(d.player.slice(0,2))?'Player pair':'',isPair(d.banker.slice(0,2))?'Banker pair':''].filter(Boolean);
+  return {state:{...d,pick:list[0].pick,bets:res,pairs,multiplier:bet?pay/bet:0,label:head+(pairs.length?' · '+pairs.join(' & '):'')+' — '+parts.join(', ')},status:'done',_pay:pay};
 }
 
 /* ================= SIC BO (three dice) ================= */
 const TOTAL_PAY={4:61,5:31,6:18,7:13,8:9,9:7,10:7,11:7,12:7,13:9,14:13,15:18,16:31,17:61}; /* total returned per 1 staked */
-const TRIPLE_PAY=31;
+const TRIPLE_PAY=31,TRIP_PAY=181,DOUBLE_PAY=11,COMBO_PAY=6;
 function sicboReturn(type,value,dice){
   const s=dice[0]+dice[1]+dice[2],triple=dice[0]===dice[1]&&dice[1]===dice[2];
   if(type==='big')return !triple&&s>=11?2:0;
   if(type==='small')return !triple&&s<=10?2:0;
+  if(type==='odd')return !triple&&s%2===1?2:0;
+  if(type==='even')return !triple&&s%2===0?2:0;
   if(type==='number'){const c=dice.filter(d=>d===value).length;return c?1+c:0;}
   if(type==='total')return s===value?TOTAL_PAY[value]:0;
   if(type==='triple')return triple?TRIPLE_PAY:0;
+  if(type==='trip')return triple&&dice[0]===value?TRIP_PAY:0;
+  if(type==='double')return dice.filter(d=>d===value).length>=2?DOUBLE_PAY:0;
+  if(type==='combo'){const a=Math.floor(value/10),b=value%10;return dice.includes(a)&&dice.includes(b)?COMBO_PAY:0;}
   return 0;
 }
-function sicboStart(body){
-  const type=body.type,value=body.value;
-  if(!['big','small','number','total','triple'].includes(type))throw err('Choose a Sic Bo bet.');
-  if(type==='number'&&!(Number.isInteger(value)&&value>=1&&value<=6))throw err('Pick a number from 1 to 6.');
-  if(type==='total'&&!TOTAL_PAY[value])throw err('Pick a total from 4 to 17.');
-  const dice=[1+ri(6),1+ri(6),1+ri(6)],m=sicboReturn(type,value,dice),s=dice[0]+dice[1]+dice[2],triple=dice[0]===dice[1]&&dice[1]===dice[2];
-  return {state:{type,value:value||0,dice,total:s,triple,multiplier:m,label:`Dice ${dice.join('-')} = ${s}${triple?' (triple)':''}`+(m?` — ${m}×`:' — no win')},status:'done',_m:m};
+function sicboValid(b){
+  const t=b.type,v=b.value;
+  if(['big','small','odd','even','triple'].includes(t))return true;
+  if(t==='number'||t==='trip'||t==='double')return Number.isInteger(v)&&v>=1&&v<=6;
+  if(t==='total')return !!TOTAL_PAY[v];
+  if(t==='combo'){const a=Math.floor(v/10),c=v%10;return Number.isInteger(v)&&a>=1&&c<=6&&a<c;}
+  return false;
+}
+function sicboStart(body,bet){
+  let list=body.bets;
+  if(!Array.isArray(list))list=[{type:body.type,value:body.value,amount:bet}];
+  if(!list.length||list.length>40)throw err('Place at least one Sic Bo bet.');
+  const seen=new Set();let sum=0;
+  for(const b of list){if(!b||!sicboValid(b))throw err('Unknown Sic Bo bet.');const k=b.type+':'+(b.value||0);if(seen.has(k))throw err('One stake per bet zone.');seen.add(k);if(!Number.isInteger(b.amount)||b.amount<=0)throw err('Invalid stake.');sum+=b.amount}
+  if(sum!==bet)throw err('Your stakes must add up to the bet.');
+  const dice=[1+ri(6),1+ri(6),1+ri(6)],s=dice[0]+dice[1]+dice[2],triple=dice[0]===dice[1]&&dice[1]===dice[2];
+  const res=list.map(b=>({type:b.type,value:b.value||0,amount:b.amount,m:sicboReturn(b.type,b.value,dice)}));
+  const pay=res.reduce((a,r)=>a+payRound(r.amount*r.m),0),wins=res.filter(r=>r.m>0).length;
+  const first=res[0];
+  return {state:{type:first.type,value:first.value,bets:res,dice,total:s,triple,multiplier:bet?pay/bet:0,label:`Dice ${dice.join('-')} = ${s}${triple?' (triple)':''}`+(wins?` — ${wins} winning bet${wins>1?'s':''}`:' — no win')},status:'done',_pay:pay};
 }
 
 /* ================= ROYAL POKER: jacks or better, 7/5 pay table ================= */
@@ -114,9 +148,9 @@ function pokerPub(s,status){
 /* ---------- dispatch (used by games2.js) ---------- */
 function start(game,bet,body){
   let o;
-  if(game==='andar')o=andarStart(body);else if(game==='baccarat')o=baccaratStart(body);else if(game==='sicbo')o=sicboStart(body);else if(game==='poker')o=pokerStart();
+  if(game==='andar')o=andarStart(body);else if(game==='baccarat')o=baccaratStart(body,bet);else if(game==='sicbo')o=sicboStart(body,bet);else if(game==='poker')o=pokerStart();
   else throw err('Unknown game.');
-  if(o.status==='done'){o.payout=o._m?payRound(bet*o._m):0;delete o._m;}
+  if(o.status==='done'){if(o._pay!==undefined){o.payout=o._pay;delete o._pay;}else{o.payout=o._m?payRound(bet*o._m):0;delete o._m;}}
   return o;
 }
 const action=(round,state,act,body)=>{if(round.game==='poker')return pokerAction(round,state,act,body);throw err('This game has no pending action.');};
@@ -128,14 +162,14 @@ function rtp(){
   out.andar={andar:AB.andar*ANDAR_MULT.andar,bahar:AB.bahar*ANDAR_MULT.bahar,pAndar:AB.andar,pBahar:AB.bahar};
   /* baccarat: published 8-deck probabilities (verified by simulation in tests) */
   const pP=.446247,pB=.458597,pT=.095156;
-  out.baccarat={player:2*pP+pT,banker:1.95*pB+pT,tie:9*pT};
-  let sic={big:0,small:0,number:0,triple:0,total:{}};
+  out.baccarat={player:2*pP+pT,banker:1.95*pB+pT,tie:9*pT,pair:12*31/415};
+  let sic={big:0,small:0,number:0,triple:0,trip:0,double:0,combo:0,odd:0,total:{}};
   for(let a=1;a<=6;a++)for(let b=1;b<=6;b++)for(let c=1;c<=6;c++){const d=[a,b,c];
     sic.big+=sicboReturn('big',0,d)/216;sic.small+=sicboReturn('small',0,d)/216;sic.triple+=sicboReturn('triple',0,d)/216;
-    sic.number+=sicboReturn('number',3,d)/216;for(const t in TOTAL_PAY)sic.total[t]=(sic.total[t]||0)+sicboReturn('total',+t,d)/216;}
+    sic.number+=sicboReturn('number',3,d)/216;sic.trip+=sicboReturn('trip',3,d)/216;sic.double+=sicboReturn('double',3,d)/216;sic.combo+=sicboReturn('combo',25,d)/216;sic.odd+=sicboReturn('odd',0,d)/216;for(const t in TOTAL_PAY)sic.total[t]=(sic.total[t]||0)+sicboReturn('total',+t,d)/216;}
   out.sicbo=sic;
   /* poker: published figure for the 7/5 table = 96.1472% with a royal flush paying 800; ours pays 500 */
   out.poker=.961472-.019914+.019914*500/800;
   return out;
 }
-module.exports={GAMES,start,action,pub,rtp,ANDAR_MULT,AB,BAC_PAY,TOTAL_PAY,TRIPLE_PAY,POKER_PAY,pokerRank,sicboReturn,baccaratDeal,andarProbs,EDGE};
+module.exports={GAMES,start,action,pub,rtp,ANDAR_MULT,AB,BAC_PAY,bacReturn,TOTAL_PAY,TRIP_PAY,DOUBLE_PAY,COMBO_PAY,TRIPLE_PAY,POKER_PAY,pokerRank,sicboReturn,baccaratDeal,andarProbs,EDGE};

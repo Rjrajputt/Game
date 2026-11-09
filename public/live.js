@@ -16,10 +16,10 @@ const sum=o=>Object.values(o||{}).reduce((a,b)=>a+b,0);
 let L=null,stageEl=null;
 
 const RULES_LIVE={
- roulette:`<p>An American wheel with 38 pockets (1–36, 0 and 00). Everyone at the table shares the same spin. Rounds run automatically: place your chips before the countdown ends, then the wheel spins for everyone. The next countdown starts right after the result.</p><table><tr><th>Bet</th><th>Pays</th></tr><tr><td>Single number</td><td>35 to 1</td></tr><tr><td>Dozens, columns</td><td>2 to 1</td></tr><tr><td>Red/Black, Odd/Even, 1–18/19–36</td><td>1 to 1</td></tr></table><p>0 and 00 lose every outside bet. House edge is 5.26%. Table limit 50,000 per spot.</p>`,
- dragontiger:`<p>One card each for the Dragon and the Tiger. The higher card wins (Ace is low, King is high).</p><table><tr><th>Bet</th><th>Pays</th></tr><tr><td>Dragon / Tiger</td><td>1 to 1</td></tr><tr><td>Tie</td><td>11 to 1</td></tr></table><p>On a tie, Dragon and Tiger bets lose half. Cards come from eight shuffled decks. Everyone at the table sees the same cards. Rounds run automatically.</p>`,
- updown:`<p>Two dice are rolled for the whole table. Bet on the total.</p><table><tr><th>Bet</th><th>Total</th><th>Pays</th></tr><tr><td>Down</td><td>2–6</td><td>1 to 1</td></tr><tr><td>Seven</td><td>7</td><td>4 to 1</td></tr><tr><td>Up</td><td>8–12</td><td>1 to 1</td></tr></table><p>A 7 loses Up and Down bets. Rounds run automatically - the next countdown starts right after each result.</p>`,
- blackjack:`<p>Four seats and one dealer, shared by everyone at the table. Tap an empty seat, pick a chip and <b>tap the table</b> to place your bet (tap again to add more). Rounds start automatically when the countdown ends. Players act in seat order.</p><ul><li>Beat the dealer without going over 21.</li><li>Blackjack pays 3 to 2. Wins pay 1 to 1. A tie returns your stake.</li><li>You may <b>Double</b> on your first two cards (one card only).</li><li>Dealer draws to 17 and stands on all 17s. No split and no insurance.</li><li>If you do not act in time you automatically stand.</li></ul>`,
+ roulette:`<p>An American wheel with 38 pockets (1–36, 0 and 00). Everyone at the table shares the same spin. Rounds run automatically: place your chips before the countdown ends, then the wheel spins for everyone. The next countdown starts right after the result.</p><table><tr><th>Bet</th><th>Pays</th></tr><tr><td>Single number (straight up)</td><td>35 to 1</td></tr><tr><td>Split (2 numbers, tap the line between them)</td><td>17 to 1</td></tr><tr><td>Street (row of 3)</td><td>11 to 1</td></tr><tr><td>Corner (4 numbers)</td><td>8 to 1</td></tr><tr><td>Six line (2 rows)</td><td>5 to 1</td></tr><tr><td>Dozens, columns</td><td>2 to 1</td></tr><tr><td>Red/Black, Odd/Even, 1–18/19–36</td><td>1 to 1</td></tr></table><p>Tap <b>INSIDE BETS</b> to show the gold spots on the lines and corners of the board. 0 and 00 lose every outside bet. <b>How to read the odds:</b> “X to 1” means you win X times your bet <i>and</i> your stake comes back. Example: bet 100 on a 4 to 1 win, you get 500 back (400 profit). House edge is 5.26%. Table limit 50,000 per spot.</p>`,
+ dragontiger:`<p>One card each for the Dragon and the Tiger. The higher card wins (Ace is low, King is high).</p><table><tr><th>Bet</th><th>Pays</th></tr><tr><td>Dragon / Tiger</td><td>1 to 1</td></tr><tr><td>Tie</td><td>11 to 1</td></tr></table><p>On a tie, Dragon and Tiger bets lose half. <b>How to read the odds:</b> “X to 1” means you win X times your bet <i>and</i> your stake comes back. Example: bet 100 on a 4 to 1 win, you get 500 back (400 profit). Cards come from eight shuffled decks. Everyone at the table sees the same cards. Rounds run automatically.</p>`,
+ updown:`<p>Two dice are rolled for the whole table. Bet on the total.</p><table><tr><th>Bet</th><th>Total</th><th>Pays</th></tr><tr><td>Down</td><td>2–6</td><td>1 to 1</td></tr><tr><td>Seven</td><td>7</td><td>4 to 1</td></tr><tr><td>Up</td><td>8–12</td><td>1 to 1</td></tr></table><p>A 7 loses Up and Down bets. <b>How to read the odds:</b> “X to 1” means you win X times your bet <i>and</i> your stake comes back. Example: bet 100 on a 4 to 1 win, you get 500 back (400 profit). Rounds run automatically - the next countdown starts right after each result.</p>`,
+ blackjack:`<p>Four seats and one dealer, shared by everyone at the table. Tap an empty seat, pick a chip and <b>tap the table</b> to place your bet (tap again to add more). Rounds start automatically when the countdown ends. Players act in seat order.</p><ul><li>Beat the dealer without going over 21. Face cards count 10, an Ace counts 1 or 11.</li><li>Blackjack (Ace + 10-value card) pays <b>3 to 2</b>. Wins pay 1 to 1. A tie returns your stake.</li><li><b>Hit</b> to take a card, <b>Stand</b> to keep your total.</li><li><b>Double</b> on your first two cards: double your bet and take exactly one card.</li><li><b>Split</b> two cards of the same value into two hands (matching bet). Up to 4 hands. You may double after a split. Split Aces get one card each. 21 after a split pays 1 to 1.</li><li><b>Insurance</b>: when the dealer shows an Ace you may bet half your stake. It pays 2 to 1 if the dealer has blackjack.</li><li><b>Surrender</b> on your first two cards to get half your bet back.</li><li>Dealer draws to 16 and stands on all 17s. The dealer checks for blackjack before you play.</li><li>If you do not act in time you automatically stand.</li></ul>`,
  trio:`<p>Four seats and one dealer. Everyone is dealt three cards. Beat the dealer's hand (Q-high or better qualifies).</p><ul><li><b>Ante</b>: pick a chip, then <b>tap the table</b> to place it (tap again to add more). The round starts by itself when the countdown ends.</li><li><b>See your cards</b>, then <b>Fold</b> (lose the ante) or <b>Raise</b> exactly one ante.</li><li>Or play <b>Blind</b>: before looking, drag the slider to raise between 1× and 3× your ante.</li><li>Dealer does not qualify: ante pays 1 to 1, raise is returned. You win: ante and raise pay 1 to 1. Tie: all returned.</li><li>Ante bonus on your hand: straight 1×, three of a kind 4×, straight flush 5×.</li></ul><p>Ranking: straight flush, three of a kind, straight, flush, pair, high card.</p>`
 };
 
@@ -183,6 +183,7 @@ function setActs(list){
     L.acts=sig;box.innerHTML='';
     list.forEach((b,i)=>{const el=document.createElement('button');el.className='tbtn '+b.cls;el.innerHTML=esc(b.label)+(b.sub?`<small>${esc(b.sub)}</small>`:'');el.onclick=()=>{sfx.click();L.actFns[i]?.()};box.appendChild(el)});
   }
+  box.classList.toggle('many',list.length>3);
   L.actFns=list.map(b=>b.fn);[...box.children].forEach((el,i)=>el.disabled=!!list[i].disabled);
 }
 function paintActs(){
@@ -192,9 +193,17 @@ function paintActs(){
   if(s.type==='seat'){
     const my=s.my,hand=my.seat>=0?s.seats[my.seat]?.hand:null;
     if(my.seat<0){setActs([]);return}
-    if(g==='blackjack'&&s.phase==='playing'&&s.turn===my.seat&&hand?.state==='playing'){
-      const can2=hand.cards.length===2&&!hand.doubled&&s.balance>=hand.bet;
-      setActs([btn('STAND','red',()=>act('stand')),btn('HIT','green big',()=>act('hit')),btn('DOUBLE','gold',()=>act('double'),!can2,'+'+fmt(hand.bet))]);return;
+    if(g==='blackjack'&&s.phase==='insure'&&hand?.insure){
+      const ins=hand.insure;
+      if(ins.choice){setActs([btn(hand.insurance?'INSURED ✓':'NO INSURANCE','dim',()=>{},true)]);return}
+      setActs([btn('NO THANKS','red',()=>act('noinsure')),btn('INSURANCE','gold big',()=>act('insure'),!ins.canBuy,'−'+fmt(ins.cost)+' · pays 2:1')]);return;
+    }
+    if(g==='blackjack'&&s.phase==='playing'&&s.turn===my.seat&&hand?.state==='playing'&&hand.can){
+      const c=hand.can,cp=hand.parts[hand.cur]||{};
+      const list=[btn('STAND','red',()=>act('stand')),btn('HIT','green big',()=>act('hit'),!c.hit),btn('DOUBLE','gold',()=>act('double'),!c.double,'+'+fmt(c.cost))];
+      if(c.split)list.push(btn('SPLIT','split',()=>act('split'),false,'+'+fmt(c.cost)));
+      if(c.surrender)list.push(btn('SURRENDER','dim',()=>act('surrender'),false,'½ back'));
+      setActs(list);return;
     }
     if(g==='trio'&&s.phase==='decide'&&hand&&!hand.action){
       if(!hand.seen){setActs([btn('FOLD','red',()=>act('fold')),btn('SEE CARDS','green big',()=>act('see')),btn('BLIND RAISE','gold',openBlind,s.balance<hand.ante,'1×–3×')]);}
@@ -235,7 +244,7 @@ function closeBlind(){const b=$s('#blind');if(b)b.style.display='none'}
 /* ---------- timer ---------- */
 function paintTimer(){
   if(!L||!L.s){return}const s=L.s,el=$s('#t-timer');let end=0;
-  if(s.phase==='betting')end=s.endsAt;else if(s.phase==='playing')end=s.turnEnds;else if(s.phase==='decide')end=s.endsAt;else if(s.phase==='idle'&&s.endsAt>sNow())end=s.endsAt;
+  if(s.phase==='betting')end=s.endsAt;else if(s.phase==='playing')end=s.turnEnds;else if(s.phase==='insure')end=s.endsAt;else if(s.phase==='decide')end=s.endsAt;else if(s.phase==='idle'&&s.endsAt>sNow())end=s.endsAt;
   if(!end){el.style.display='none';return}
   const left=Math.max(0,Math.ceil((end-sNow())/1000));el.style.display='grid';el.textContent=left;el.classList.toggle('hot',left<=4&&s.phase!=='idle');el.classList.toggle('next',s.phase==='idle');
   if(L.lastTick!==left&&left<=3&&left>0&&s.phase==='betting')sfx.tick(left);L.lastTick=left;
@@ -245,9 +254,9 @@ function paintTimer(){
 function onState(s){
   const prev=L.s;L.s=s;
   $s('#t-online').textContent=`${s.online} at the table · live`;
-  if(L.doneNo===undefined){L.doneNo=s.last?.no??0;L.betNo=s.phase==='betting'?s.no:-1;L.revealNo=['reveal','dealer','playing','decide'].includes(s.phase)?s.no:-1;L.first=true}
+  if(L.doneNo===undefined){L.doneNo=s.last?.no??0;L.betNo=s.phase==='betting'?s.no:-1;L.revealNo=['reveal','dealer','insure','playing','decide'].includes(s.phase)?s.no:-1;L.first=true}
   /* guard: keep what the player just tapped but the server has not seen yet */
-  if(['reveal','dealer','playing','decide'].includes(s.phase)&&sum(s.mine)&&s.no!==L.capturedNo){L.lastMine={...s.mine};L.capturedNo=s.no}
+  if(['reveal','dealer','insure','playing','decide'].includes(s.phase)&&sum(s.mine)&&s.no!==L.capturedNo){L.lastMine={...s.mine};L.capturedNo=s.no}
   if(s.type==='open')openState(s,prev);else seatState(s,prev);
   paintBalance();paintChips();paintActs();paintTimer();if(s.type==='open')renderBets();
   if(s.maintenance)say('New rounds are paused');
@@ -256,12 +265,37 @@ function onState(s){
 }
 function outcome(last,extraWinSpots){
   const m=last?.mine;if(!m)return;
-  if(m.payout>m.bet){banner(`<small>YOU WIN</small><b>+${fmt(m.payout-m.bet)}</b>`,'',3200);sfx.win(m.payout>=m.bet*8?3:m.payout>=m.bet*3?2:1);if(typeof Fx!=='undefined')Fx.rain(m.payout>=m.bet*5?60:24,1600);setBalance(L.s.balance)}
+  if(m.payout>m.bet){banner(`<small>YOU WIN · ${fmt(m.payout)} RETURNED</small><b>+${fmt(m.payout-m.bet)}</b>`,'',3200);sfx.win(m.payout>=m.bet*8?3:m.payout>=m.bet*3?2:1);if(typeof Fx!=='undefined')Fx.rain(m.payout>=m.bet*5?60:24,1600);setBalance(L.s.balance)}
   else if(m.payout===m.bet&&m.bet>0)banner(`<small>PUSH</small><b>Stake returned</b>`,'lose',2200);
   else if(m.bet>0){banner(`<small>NO WIN THIS ROUND</small><b>−${fmt(m.bet-m.payout)}</b>`,'lose',2200);sfx.lose()}
 }
 
 /* ================= ROULETTE ================= */
+/* inside-bet hot spots: an invisible grid on top of the board that has the same columns and rows, so each spot sits exactly on a line or corner */
+function rlHot(){
+  let h='<div class="rl-hot">';
+  const hz=(spot,cls,tip)=>`<i class="hz ${cls}" data-spot="${spot}" title="${tip}"></i>`;
+  const cell=(col,row,inner,span)=>`<div class="hc" style="grid-column:${col};grid-row:${row}${span?'/span '+span:''}">${inner}</div>`;
+  h+=cell(1,1,hz('s0-00','hb','0 and 00 · pays 17 to 1'));
+  for(let j=0;j<12;j++)for(let r=0;r<3;r++){
+    const n=3*(j+1)-r;let inner='';
+    if(j===0)inner+=hz(r===0?'s0-3':r===1?'s00-2':'s00-1','hl','Split · pays 17 to 1');
+    if(j<11)inner+=hz('s'+n+'-'+(n+3),'hr','Split '+n+' / '+(n+3)+' · pays 17 to 1');
+    if(r<2)inner+=hz('s'+(n-1)+'-'+n,'hb','Split '+(n-1)+' / '+n+' · pays 17 to 1');
+    if(r<2&&j<11)inner+=hz('q'+(n-1),'hc2','Corner · pays 8 to 1');
+    if(r===2)inner+=hz('t'+n,'hb st','Street '+n+'-'+(n+2)+' · pays 11 to 1');
+    if(r===2&&j<11)inner+=hz('l'+n,'hc2 ln','Six line · pays 5 to 1');
+    h+=cell(j+2,r+1,inner);
+  }
+  return h+'</div>';
+}
+function rlInside(sp){
+  let m;if(m=/^s(00|\d+)-(00|\d+)$/.exec(sp))return [m[1],m[2]];
+  if(m=/^t(\d+)$/.exec(sp)){const n=+m[1];return [n,n+1,n+2].map(String)}
+  if(m=/^q(\d+)$/.exec(sp)){const n=+m[1];return [n,n+1,n+3,n+4].map(String)}
+  if(m=/^l(\d+)$/.exec(sp)){const n=+m[1];return [0,1,2,3,4,5].map(i=>String(n+i))}
+  return null;
+}
 function buildRoulette(){
   stageEl.querySelector('#t-bg').style.background='radial-gradient(700px 400px at 30% 40%,#2a1060,#0a0418)';
   const sc=$s('#scene');
@@ -283,7 +317,10 @@ function buildRoulette(){
   [['c3',1],['c2',2],['c1',3]].forEach(([sp,r])=>h+=`<div class="sp out" data-spot="${sp}" style="grid-column:14;grid-row:${r}">2:1</div>`);
   [['d1','1st 12',2],['d2','2nd 12',6],['d3','3rd 12',10]].forEach(([sp,t,c])=>h+=`<div class="sp out" data-spot="${sp}" style="grid-column:${c}/span 4;grid-row:4">${t}</div>`);
   [['low','1–18'],['even','EVEN'],['red','RED'],['black','BLACK'],['odd','ODD'],['high','19–36']].forEach(([sp,t],i)=>h+=`<div class="sp out ${sp==='red'?'red':sp==='black'?'black':''}" data-spot="${sp}" style="grid-column:${2+i*2}/span 2;grid-row:5">${t}</div>`);
-  board.innerHTML=h;
+  board.innerHTML=h+rlHot();
+  const tg=document.createElement('button');tg.type='button';tg.id='rl-in';tg.className='rl-in';tg.innerHTML='<b>INSIDE BETS</b><small>Split · Street · Corner · Line</small>';
+  tg.onclick=()=>{const on=board.classList.toggle('inside');tg.classList.toggle('on',on);tg.querySelector('small').textContent=on?'Tap the gold spots between numbers':'Split · Street · Corner · Line';sfx.click&&sfx.click()};
+  sc.appendChild(tg);
   board.addEventListener('click',e=>{const el=e.target.closest('[data-spot]');if(el)addBet(el.dataset.spot)});
   const mg=$s('#t-msg');mg.style.top='9px';mg.style.left='520px';timerPos(262,56);L.wheel={ang:0,last:performance.now(),spin:null};
   const loop=now=>{
@@ -302,7 +339,7 @@ function buildRoulette(){
   };
   L.raf=requestAnimationFrame(loop);
 }
-function winSpotsRoulette(p){const out=[];stageEl.querySelectorAll('[data-spot]').forEach(el=>{const sp=el.dataset.spot;let m=0;if(sp[0]==='n')m=sp.slice(1)===p?1:0;else if(p!=='0'&&p!=='00'){const n=+p;m={red:REDS.has(n),black:!REDS.has(n),odd:n%2===1,even:n%2===0,low:n<=18,high:n>=19,d1:n<=12,d2:n>=13&&n<=24,d3:n>=25,c1:n%3===1,c2:n%3===2,c3:n%3===0}[sp]?1:0}if(m)out.push(el)});return out}
+function winSpotsRoulette(p){const out=[];stageEl.querySelectorAll('[data-spot]').forEach(el=>{const sp=el.dataset.spot;let m=0;if(rlInside(sp))m=rlInside(sp).includes(p)?1:0;else if(sp[0]==='n')m=sp.slice(1)===p?1:0;else if(p!=='0'&&p!=='00'){const n=+p;m={red:REDS.has(n),black:!REDS.has(n),odd:n%2===1,even:n%2===0,low:n<=18,high:n>=19,d1:n<=12,d2:n>=13&&n<=24,d3:n>=25,c1:n%3===1,c2:n%3===2,c3:n%3===0}[sp]?1:0}if(m)out.push(el)});return out}
 function markWinners(p){stageEl.querySelectorAll('.sp.win').forEach(x=>x.classList.remove('win'));winSpotsRoulette(p).forEach(x=>x.classList.add('win'))}
 function openState(s,prev){
   const g=L.game;
@@ -358,7 +395,7 @@ function zones(defs){
 function buildDT(){
   $s('#t-bg').style.cssText="background:#0b0518 url(/art/dt-bg.jpg) center/cover";
   $s('#scene').innerHTML=`<div class="dealer-av" style="background-image:url(/art/dealer.jpg);left:412px;top:40px"></div><div class="slot3" id="dt-d" style="left:316px;top:44px">DRAGON</div><div class="slot3" id="dt-t" style="left:508px;top:44px">TIGER</div>
-  <div class="side l" id="side-l"></div><div class="side r" id="side-r"></div>${zones([{pos:'l',spot:'dragon',name:'DRAGON',odds:'PAYS 1 : 1',color:'#bcd2ff'},{pos:'m',spot:'tie',name:'TIE',odds:'PAYS 11 : 1',color:'#b9ffdc'},{pos:'r',spot:'tiger',name:'TIGER',odds:'PAYS 1 : 1',color:'#ffd0bd'}])}<div class="hist3" id="hist3"></div>`;
+  <div class="side l" id="side-l"></div><div class="side r" id="side-r"></div>${zones([{pos:'l',spot:'dragon',name:'DRAGON',odds:'PAYS 1 : 1<br>BET 100 → GET 200',color:'#bcd2ff'},{pos:'m',spot:'tie',name:'TIE',odds:'PAYS 11 : 1<br>BET 100 → GET 1,200',color:'#b9ffdc'},{pos:'r',spot:'tiger',name:'TIGER',odds:'PAYS 1 : 1<br>BET 100 → GET 200',color:'#ffd0bd'}])}<div class="hist3" id="hist3"></div>`;
   $s('#scene').addEventListener('click',e=>{const el=e.target.closest('[data-spot]');if(el)addBet(el.dataset.spot)});
   timerPos(417,100);$s('#t-timer').style.width='46px';
   $s('#t-msg').style.top='142px';
@@ -376,7 +413,7 @@ function revealDT(r,start,instant){
 function buildUD(){
   $s('#t-bg').style.cssText="background:radial-gradient(700px 360px at 50% 20%,#4a1d96,#0d0720 70%)";
   $s('#scene').innerHTML=`<div class="dealer-av" style="background-image:url(/art/dealer.jpg);left:284px;top:44px"></div><div class="die" id="die1" style="left:386px;top:46px"></div><div class="die" id="die2" style="left:464px;top:46px"></div><div class="die-total" id="die-total"></div>
-  <div class="side l" id="side-l"></div><div class="side r" id="side-r"></div>${zones([{pos:'l',spot:'down',name:'DOWN',odds:'2 – 6 · PAYS 1 : 1',color:'#bcd2ff'},{pos:'m',spot:'seven',name:'SEVEN',odds:'7 · PAYS 4 : 1',color:'#b9ffdc'},{pos:'r',spot:'up',name:'UP',odds:'8 – 12 · PAYS 1 : 1',color:'#ffd0bd'}])}<div class="hist3" id="hist3"></div>`;
+  <div class="side l" id="side-l"></div><div class="side r" id="side-r"></div>${zones([{pos:'l',spot:'down',name:'DOWN',odds:'2 – 6 · PAYS 1 : 1<br>BET 100 → GET 200',color:'#bcd2ff'},{pos:'m',spot:'seven',name:'SEVEN',odds:'7 · PAYS 4 : 1<br>BET 100 → GET 500',color:'#b9ffdc'},{pos:'r',spot:'up',name:'UP',odds:'8 – 12 · PAYS 1 : 1<br>BET 100 → GET 200',color:'#ffd0bd'}])}<div class="hist3" id="hist3"></div>`;
   $s('#scene').addEventListener('click',e=>{const el=e.target.closest('[data-spot]');if(el)addBet(el.dataset.spot)});
   timerPos(594,48);$s('#t-msg').style.top='142px';
   setPips($s('#die1'),1);setPips($s('#die2'),1);
@@ -404,6 +441,18 @@ function buildSeats(game){
   $s('#scene').addEventListener('click',e=>{const b=e.target.closest('[data-sit]');if(b){sit(+b.dataset.sit);return}if(e.target.closest('button,.blind,input'))return;if(L?.s?.type==='seat'&&L.s.my.seat>=0&&canBet())addBet('main',L.sel)});
   timerPos(356,36);
 }
+function renderSplit(box,hand){
+  box.classList.add('multi');const n=hand.parts.length;box.style.setProperty('--k',n>3?.56:n>2?.68:.84);
+  while(box.children.length>n)box.lastChild.remove();
+  hand.parts.forEach((p,i)=>{
+    let sh=box.children[i];
+    if(!sh||!sh.classList.contains('sh')){box.innerHTML='';hand.parts.forEach(()=>{const d=document.createElement('div');d.className='sh';d.innerHTML='<div class="shc"></div><div class="sht"></div>';box.appendChild(d)});sh=box.children[i]}
+    sh.classList.toggle('act',!!p.active);sh.classList.toggle('bust',p.state==='bust');
+    syncCards(sh.querySelector('.shc'),p.cards,'');
+    const t=sh.querySelector('.sht');const txt=p.state==='bust'?'BUST '+p.total:p.state==='surrender'?'SURRENDER':p.total+(p.doubled?' ×2':'');
+    if(t.textContent!==txt)t.textContent=txt;
+  });
+}
 function seatState(s,prev){
   const g=L.game,bj=g==='blackjack',my=s.my;
   syncCards($s('#dcards'),s.dealer.cards,'');
@@ -418,14 +467,16 @@ function seatState(s,prev){
     const bet=el.querySelector('.bet'),betNow=v.hand?v.hand.bet:(v.you?sum(mineNow()):v.bet);
     bet.style.display=betNow>0?'flex':'none';const bt=`<span class="coin" style="width:14px;height:14px;font-size:8px">V</span>${fmt(betNow)}`;if(bet.dataset.h!==bt){bet.dataset.h=bt;bet.innerHTML=bt}
     const cards=el.querySelector('.cards'),hand=v.hand;
-    if(hand)syncCards(cards,hand.cards,'');else cards.innerHTML='';
+    if(bj&&hand&&hand.parts&&hand.parts.length>1)renderSplit(cards,hand);
+    else{if(cards.classList.contains('multi')){cards.classList.remove('multi');cards.innerHTML=''}if(hand)syncCards(cards,hand.cards,'');else cards.innerHTML=''}
     const tot=el.querySelector('.stot'),res=el.querySelector('.res'),tag=el.querySelector('.tag');
-    if(bj&&hand){tot.style.display='block';tot.textContent=hand.natural?'BLACKJACK':hand.state==='bust'?'BUST '+hand.total:hand.total;tot.classList.toggle('bad',hand.state==='bust')}
+    if(bj&&hand&&hand.parts&&hand.parts.length>1)tot.style.display='none';
+    else if(bj&&hand){tot.style.display='block';tot.textContent=hand.natural?'BLACKJACK':hand.state==='bust'?'BUST '+hand.total:hand.total;tot.classList.toggle('bad',hand.state==='bust')}
     else if(!bj&&hand&&hand.rank&&hand.cards.every(Boolean)){tot.style.display='block';tot.textContent=hand.rank;tot.classList.remove('bad')}
     else tot.style.display='none';
     /* tag */
     let t='';if(!bj&&hand&&s.phase==='decide'){t=hand.action==='fold'?'FOLDED':hand.action==='blind'?'BLIND ×'+(hand.raise/hand.ante).toFixed(1).replace('.0',''):hand.action==='raise'?'RAISED':hand.seen?'DECIDING…':'CARDS DOWN'}
-    if(bj&&hand&&hand.doubled)t='DOUBLED';if(v.afk)t='AWAY';if(v.leaving&&!t)t='LEAVING';
+    if(bj&&hand&&hand.parts&&hand.parts.length>1)t='SPLIT ×'+hand.parts.length;else if(bj&&hand&&hand.doubled)t='DOUBLED';if(bj&&hand&&hand.insurance&&!t)t='INSURED';if(v.afk)t='AWAY';if(v.leaving&&!t)t='LEAVING';
     tag.style.display=t?'block':'none';tag.textContent=t;
     /* result */
     res.className='res';
@@ -438,8 +489,8 @@ function seatState(s,prev){
   const mineSeat=my.seat>=0&&s.seats[my.seat]?.hand;
   if(s.phase==='idle'&&s.last&&L.doneNo!==s.last.no){const had=L.revealNo===s.last.no||L.sawRound===s.no;L.doneNo=s.last.no;if(had||!L.first)outcome(s.last)}
   if(s.active)L.sawRound=s.no;
-  if(['reveal','dealer','playing','decide','betting'].includes(s.phase))L.revealNo=s.no;
-  const bank=bj?{idle:'NEXT ROUND SOON',betting:'PLACE YOUR BETS',playing:'PLAYERS ACTING',dealer:'DEALER PLAYS'}:{idle:'NEXT ROUND SOON',betting:'PLACE YOUR ANTE',decide:s.phase==='decide'&&mineSeat&&!mineSeat.action?'LOOK, FOLD OR RAISE':'WAITING FOR PLAYERS',reveal:'SHOWDOWN'};
+  if(['reveal','dealer','insure','playing','decide','betting'].includes(s.phase))L.revealNo=s.no;
+  const bank=bj?{idle:'NEXT ROUND SOON',betting:'PLACE YOUR BETS',insure:'DEALER SHOWS AN ACE · INSURANCE?',playing:'PLAYERS ACTING',dealer:'DEALER PLAYS'}:{idle:'NEXT ROUND SOON',betting:'PLACE YOUR ANTE',decide:s.phase==='decide'&&mineSeat&&!mineSeat.action?'LOOK, FOLD OR RAISE':'WAITING FOR PLAYERS',reveal:'SHOWDOWN'};
   let msg=bank[s.phase]||'';
   say(msg);
   const hint=$s('#hint');hint.textContent=my.seat<0&&s.phase!=='decide'?'Tap an empty seat to join the table':s.phase==='betting'&&my.seat>=0&&!s.myTotal&&!sum(mineNow())?'Pick a chip, then tap the table to bet':'';

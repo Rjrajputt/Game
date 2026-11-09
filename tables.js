@@ -14,7 +14,19 @@ const MIN_BET = 10, MAX_SPOT = 50000, MAX_ROUND = 200000;
 const WHEEL = ['0','28','9','26','30','11','7','20','32','17','5','22','34','15','3','24','36','13','1','00','27','10','25','29','12','8','19','31','18','6','21','33','16','4','23','35','14','2'];
 const RED = new Set([1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36]);
 const OUTSIDE = ['red','black','odd','even','low','high','d1','d2','d3','c1','c2','c3'];
-const ROULETTE_SPOTS = new Set([...Array.from({length:37}, (_, i) => 'n' + i), 'n00', ...OUTSIDE]);
+/* inside bets, as on a real table: split (2 numbers, 17:1), street (3, 11:1), corner (4, 8:1), six line (6, 5:1).
+   The board has columns of three (1-2-3 ... 34-35-36); 0 sits above 00, and 0 touches 3 while 00 touches 1 and 2. */
+const INSIDE = {};
+for (let n = 1; n <= 36; n++) {
+  if (n % 3 !== 0) INSIDE['s' + n + '-' + (n + 1)] = [n, n + 1];       // same column
+  if (n <= 33) INSIDE['s' + n + '-' + (n + 3)] = [n, n + 3];           // neighbouring columns
+  if (n % 3 === 1) INSIDE['t' + n] = [n, n + 1, n + 2];                 // street
+  if (n % 3 === 1 && n <= 31) INSIDE['l' + n] = [n, n + 1, n + 2, n + 3, n + 4, n + 5]; // six line
+  if (n % 3 !== 0 && n <= 32) INSIDE['q' + n] = [n, n + 1, n + 3, n + 4]; // corner
+}
+INSIDE['s0-00'] = ['0', '00']; INSIDE['s0-3'] = ['0', 3]; INSIDE['s00-1'] = ['00', 1]; INSIDE['s00-2'] = ['00', 2];
+for (const k in INSIDE) INSIDE[k] = INSIDE[k].map(String);
+const ROULETTE_SPOTS = new Set([...Array.from({length:37}, (_, i) => 'n' + i), 'n00', ...OUTSIDE, ...Object.keys(INSIDE)]);
 
 const CFG = {
   roulette:    { type: 'open', bet: 24000, reveal: 6750, hold: 4500, spots: ROULETTE_SPOTS, title: 'Royal Roulette' },
@@ -25,6 +37,7 @@ const CFG = {
 };
 
 function rouletteMult(spot, pocket) {
+  if (INSIDE[spot]) return INSIDE[spot].includes(pocket) ? 36 / INSIDE[spot].length : 0;
   if (spot[0] === 'n') return pocket === spot.slice(1) ? 36 : 0;
   if (pocket === '0' || pocket === '00') return 0;
   const n = Number(pocket);
@@ -79,10 +92,21 @@ const shoe = () => { const d = []; for (let k = 0; k < 6; k++) d.push(...E.deck(
 const bjTotal = E.total;
 const isNatural = cards => cards.length === 2 && bjTotal(cards) === 21;
 
-function bjPayout(hand, dealer) {
-  const stake = hand.bet + (hand.doubled ? hand.bet : 0);
-  const pt = bjTotal(hand.cards), dt = bjTotal(dealer), pn = hand.natural, dn = isNatural(dealer);
-  if (hand.state === 'bust' || pt > 21) return { payout: 0, label: 'Bust' };
+const bjV = c => c.n === 1 ? 11 : Math.min(10, c.n);
+const mkPart = (cards, bet) => ({ cards, bet, doubled: false, state: 'playing', natural: false, split: false, aces: false });
+const partStake = p => p.bet + (p.doubled ? p.bet : 0);
+const handStake = h => h.parts.reduce((a, p) => a + partStake(p), 0) + (h.insurance || 0);
+/* a seat can hold up to 4 hands after splitting; h.state is 'playing' while any of them still needs a decision */
+function syncHand(h) {
+  h.cur = h.parts.findIndex(p => p.state === 'playing');
+  h.state = h.cur >= 0 ? 'playing' : (h.parts.every(p => p.state === 'bust') ? 'bust' : 'stand');
+  return h.cur;
+}
+function bjPayout(part, dealer) {
+  const stake = partStake(part);
+  const pt = bjTotal(part.cards), dt = bjTotal(dealer), pn = part.natural, dn = isNatural(dealer);
+  if (part.state === 'surrender') return { payout: Math.floor(part.bet / 2), label: 'Surrendered (½ back)' };
+  if (part.state === 'bust' || pt > 21) return { payout: 0, label: 'Bust' };
   if (pn && dn) return { payout: stake, label: 'Push' };
   if (pn) return { payout: E.payRound(stake * 2.5), label: 'Blackjack 3:2' };
   if (dn) return { payout: 0, label: 'Dealer blackjack' };
@@ -232,17 +256,25 @@ CREATE INDEX IF NOT EXISTS live_rounds_game ON live_rounds(game,no DESC);`);
 
   /* blackjack */
   function dealBlackjack(t) {
-    const deck = shoe(), hands = new Map();
-    for (let i = 0; i < 4; i++) { const s = t.seats[i]; const b = s && t.bets.get(s.userId); if (b && sumMap(b)) hands.set(i, { seat: i, userId: s.userId, bet: sumMap(b), cards: [], state: 'playing', doubled: false, natural: false }); }
+    let deck = shoe(); const hands = new Map();
+    /* automated tests only: a fixed list of ranks to deal (drawn in order) */
+    if (process.env.VELVET_TEST_DECK) deck = JSON.parse(process.env.VELVET_TEST_DECK).map(n => ({ n, s: 0 })).reverse();
+    for (let i = 0; i < 4; i++) { const s = t.seats[i]; const b = s && t.bets.get(s.userId); if (b && sumMap(b)) { const bet = sumMap(b); hands.set(i, { seat: i, userId: s.userId, bet, parts: [mkPart([], bet)], cur: 0, state: 'playing', insurance: 0, insChoice: false }); } }
     if (!hands.size) { voidRound(t); return; }
-    for (let r = 0; r < 2; r++) { for (const h of hands.values()) h.cards.push(deck.pop()); t.dealer.push(deck.pop()); }
+    for (let r = 0; r < 2; r++) { for (const h of hands.values()) h.parts[0].cards.push(deck.pop()); t.dealer.push(deck.pop()); }
     t.deck = deck; t.hands = hands;
     const dealerNatural = isNatural(t.dealer);
-    for (const h of hands.values()) { if (isNatural(h.cards)) { h.natural = true; h.state = 'stand'; } else if (dealerNatural) h.state = 'stand'; }
+    for (const h of hands.values()) { const p = h.parts[0]; if (isNatural(p.cards)) { p.natural = true; p.state = 'stand'; } else if (dealerNatural) p.state = 'stand'; syncHand(h); }
     db.prepare("UPDATE live_rounds SET status='playing' WHERE id=?").run(t.round);
     t.phase = 'playing'; t.turn = -1; t.turnEnds = Date.now() + ms(1700);
+    /* dealer shows an Ace: offer insurance (costs half the bet, pays 2 to 1 if the dealer has blackjack) */
+    if (t.dealer[0].n === 1 && [...hands.values()].some(h => Math.floor(h.bet / 2) >= 1)) { t.phase = 'insure'; t.endsAt = Date.now() + ms(1700 + 7000); return; }
     if (dealerNatural) { toDealer(t); return; }
     advanceBlackjack(t, true);
+  }
+  function resolveInsurance(t) {
+    if (isNatural(t.dealer)) { toDealer(t); return; }
+    t.phase = 'playing'; t.turn = -1; advanceBlackjack(t, true);
   }
   function advanceBlackjack(t, first = false) {
     let next = -1;
@@ -253,21 +285,24 @@ CREATE INDEX IF NOT EXISTS live_rounds_game ON live_rounds(game,no DESC);`);
   }
   function toDealer(t) {
     const now = Date.now();
-    const need = [...t.hands.values()].some(h => h.state === 'stand' && !h.natural && bjTotal(h.cards) <= 21 && !isNatural(t.dealer));
+    const need = [...t.hands.values()].some(h => h.parts.some(p => p.state === 'stand' && !p.natural && bjTotal(p.cards) <= 21)) && !isNatural(t.dealer);
     let drawn = 0;
     if (need) while (bjTotal(t.dealer) < 17) { t.dealer.push(t.deck.pop()); drawn++; }
     t.phase = 'dealer'; t.turn = -1; t.endsAt = now + ms(1000 + drawn * 500 + 600);
   }
   function settleBlackjack(t) {
-    const now = Date.now(), per = {};
+    const now = Date.now(), per = {}, dn = isNatural(t.dealer);
     db.transaction(() => {
       for (const h of t.hands.values()) {
-        const r = bjPayout(h, t.dealer); h.payout = r.payout; h.label = r.label;
-        const stake = h.bet + (h.doubled ? h.bet : 0);
-        if (r.payout > 0) ledger(h.userId, r.payout, 'table_win', t.round);
-        db.prepare("UPDATE live_bets SET payout=? WHERE round_id=? AND user_id=? AND spot='main'").run(r.payout, t.round, h.userId);
-        db.prepare('INSERT INTO rounds VALUES(?,?,?,?,?,?,?,?,?)').run(crypto.randomUUID(), h.userId, 'blackjack', stake, 'done', JSON.stringify({ live: true, no: t.no, player: h.cards, dealer: t.dealer, label: r.label }), r.payout, now, now);
-        per[h.userId] = { bet: stake, payout: r.payout, label: r.label };
+        let payout = 0, stake = 0; const labels = [];
+        for (const p of h.parts) { const r = bjPayout(p, t.dealer); p.payout = r.payout; p.label = r.label; payout += r.payout; stake += partStake(p); labels.push(r.label); }
+        let label = h.parts.length > 1 ? h.parts.map((p, i) => 'Hand ' + (i + 1) + ': ' + p.label).join(' · ') : labels[0];
+        if (h.insurance) { stake += h.insurance; if (dn) { payout += h.insurance * 3; label += ' · Insurance pays 2:1'; } else label += ' · Insurance lost'; }
+        h.payout = payout; h.label = label;
+        if (payout > 0) ledger(h.userId, payout, 'table_win', t.round);
+        db.prepare("UPDATE live_bets SET payout=? WHERE round_id=? AND user_id=? AND spot='main'").run(payout, t.round, h.userId);
+        db.prepare('INSERT INTO rounds VALUES(?,?,?,?,?,?,?,?,?)').run(crypto.randomUUID(), h.userId, 'blackjack', stake, 'done', JSON.stringify({ live: true, no: t.no, player: h.parts.map(p => p.cards), dealer: t.dealer, label }), payout, now, now);
+        per[h.userId] = { bet: stake, payout, label };
       }
       db.prepare("UPDATE live_rounds SET status='done',settled=?,result=? WHERE id=?").run(now, JSON.stringify({ dealer: t.dealer }), t.round);
     })();
@@ -332,10 +367,11 @@ CREATE INDEX IF NOT EXISTS live_rounds_game ON live_rounds(game,no DESC);`);
         maybeStart(t);
         if (t.phase === 'betting' && now >= t.endsAt) { closeBetting(t); continue; }
         if (t.phase === 'reveal' && now >= t.endsAt) { t.cfg.type === 'open' ? settleOpen(t) : settleTrio(t); continue; }
+        if (t.phase === 'insure' && now >= t.endsAt) { resolveInsurance(t); continue; }
         if (t.phase === 'dealer' && now >= t.endsAt) { settleBlackjack(t); continue; }
         if (t.phase === 'playing' && now >= t.turnEnds) {
           const h = t.hands.get(t.turn);
-          if (h && h.state === 'playing') { h.state = 'stand'; const s = t.seats[h.seat]; if (s) s.afk = (s.afk || 0) + 1; }
+          if (h && h.state === 'playing') { for (const p of h.parts) if (p.state === 'playing') p.state = 'stand'; syncHand(h); const s = t.seats[h.seat]; if (s) s.afk = (s.afk || 0) + 1; }
           advanceBlackjack(t); continue;
         }
         if (t.phase === 'decide' && now >= t.endsAt) trioReveal(t);
@@ -376,7 +412,13 @@ CREATE INDEX IF NOT EXISTS live_rounds_game ON live_rounds(game,no DESC);`);
       const h = t.hands.get(i), b = t.bets.get(s.userId), v = { seat: i, uid: s.uid, name: s.name, level: s.level, you: s.userId === u.id, bet: sumMap(b), leaving: !!s.leaving, afk: (s.afk || 0) >= 2 };
       if (h) {
         if (t.game === 'blackjack') {
-          v.hand = { cards: h.cards, total: bjTotal(h.cards), state: h.state, doubled: h.doubled, natural: h.natural, bet: h.bet + (h.doubled ? h.bet : 0) };
+          const mineTurn = t.phase === 'playing' && t.turn === i && h.cur >= 0, cp = mineTurn ? h.parts[h.cur] : null, bal = s.userId === u.id ? user(u.id).balance : 0;
+          v.hand = { parts: h.parts.map((p, k) => ({ cards: p.cards, total: bjTotal(p.cards), state: p.state, doubled: p.doubled, natural: p.natural, split: p.split, bet: partStake(p), active: mineTurn && k === h.cur, payout: t.phase === 'idle' ? p.payout : undefined, label: t.phase === 'idle' ? p.label : undefined })),
+            cur: h.cur, cards: h.parts[0].cards, total: bjTotal(h.parts[0].cards), state: h.state, doubled: h.parts.some(p => p.doubled), natural: h.parts[0].natural, bet: handStake(h), insurance: h.insurance || 0 };
+          if (s.userId === u.id && cp) v.hand.can = { double: cp.cards.length === 2 && !cp.doubled && !cp.aces && bal >= cp.bet, hit: !cp.aces,
+            split: cp.cards.length === 2 && bjV(cp.cards[0]) === bjV(cp.cards[1]) && h.parts.length < 4 && !(cp.aces && cp.cards[0].n === 1) && bal >= cp.bet,
+            surrender: h.parts.length === 1 && cp.cards.length === 2 && !cp.doubled && !cp.split, cost: cp.bet };
+          if (s.userId === u.id && t.phase === 'insure') v.hand.insure = { cost: Math.floor(h.bet / 2), choice: h.insChoice, canBuy: Math.floor(h.bet / 2) >= 1 && bal >= Math.floor(h.bet / 2) };
           if (t.phase === 'idle' && t.last?.per[s.userId]) { v.hand.payout = t.last.per[s.userId].payout; v.hand.label = t.last.per[s.userId].label; }
         } else {
           const reveal = t.phase === 'reveal' || t.phase === 'idle', own = s.userId === u.id;
@@ -425,18 +467,50 @@ CREATE INDEX IF NOT EXISTS live_rounds_game ON live_rounds(game,no DESC);`);
     if (!h || !t.round) fail('You are not in this round.', 409);
     const s = t.seats[seat];
     if (t.game === 'blackjack') {
-      if (t.phase !== 'playing' || t.turn !== seat || h.state !== 'playing') fail('It is not your turn.', 409);
-      if (!['hit', 'stand', 'double'].includes(action)) fail('Invalid action.');
-      if (action === 'stand') h.state = 'stand';
-      if (action === 'hit') { h.cards.push(t.deck.pop()); const tot = bjTotal(h.cards); if (tot > 21) h.state = 'bust'; else if (tot === 21) h.state = 'stand'; else t.turnEnds = Date.now() + ms(t.cfg.turn); }
-      if (action === 'double') {
-        if (h.cards.length !== 2 || h.doubled) fail('Double is only available on your first decision.', 409);
-        ledger(u.id, -h.bet, 'table_double', t.round);
-        db.prepare("INSERT INTO live_bets(round_id,user_id,spot,amount) VALUES(?,?,'double',?) ON CONFLICT(round_id,user_id,spot) DO UPDATE SET amount=amount+excluded.amount").run(t.round, u.id, h.bet);
-        h.doubled = true; h.cards.push(t.deck.pop()); h.state = bjTotal(h.cards) > 21 ? 'bust' : 'stand';
+      if (t.phase === 'insure') {
+        if (!['insure', 'noinsure'].includes(action)) fail('The dealer shows an Ace — choose Insurance or No thanks.', 409);
+        if (h.insChoice) fail('You already decided.', 409);
+        if (action === 'insure') {
+          const cost = Math.floor(h.bet / 2); if (cost < 1) fail('Bet too small for insurance.', 409);
+          ledger(u.id, -cost, 'table_insurance', t.round);
+          db.prepare("INSERT INTO live_bets(round_id,user_id,spot,amount) VALUES(?,?,'insurance',?) ON CONFLICT(round_id,user_id,spot) DO UPDATE SET amount=amount+excluded.amount").run(t.round, u.id, cost);
+          h.insurance = cost;
+        }
+        h.insChoice = true; s.afk = 0;
+        if ([...t.hands.values()].every(x => x.insChoice || Math.floor(x.bet / 2) < 1)) t.endsAt = Math.min(t.endsAt, Date.now() + ms(500));
+        return { ok: true, balance: user(u.id).balance };
       }
-      s.afk = 0;
-      if (h.state !== 'playing') advanceBlackjack(t);
+      if (t.phase !== 'playing' || t.turn !== seat || h.state !== 'playing') fail('It is not your turn.', 409);
+      if (!['hit', 'stand', 'double', 'split', 'surrender'].includes(action)) fail('Invalid action.');
+      const p = h.parts[h.cur], addBet = (spot, amt, why) => { ledger(u.id, -amt, why, t.round); db.prepare("INSERT INTO live_bets(round_id,user_id,spot,amount) VALUES(?,?,?,?) ON CONFLICT(round_id,user_id,spot) DO UPDATE SET amount=amount+excluded.amount").run(t.round, u.id, spot, amt); };
+      if (action === 'stand') p.state = 'stand';
+      if (action === 'hit') {
+        if (p.aces) fail('Split aces receive one card only.', 409);
+        p.cards.push(t.deck.pop()); const tot = bjTotal(p.cards); if (tot > 21) p.state = 'bust'; else if (tot === 21) p.state = 'stand';
+      }
+      if (action === 'double') {
+        if (p.cards.length !== 2 || p.doubled || p.aces) fail('Double is only available on your first decision.', 409);
+        addBet('double', p.bet, 'table_double');
+        p.doubled = true; p.cards.push(t.deck.pop()); p.state = bjTotal(p.cards) > 21 ? 'bust' : 'stand';
+      }
+      if (action === 'split') {
+        if (p.cards.length !== 2 || bjV(p.cards[0]) !== bjV(p.cards[1])) fail('You can only split two cards of the same value.', 409);
+        if (h.parts.length >= 4) fail('You can split up to 4 hands.', 409);
+        if (p.aces && p.cards[0].n === 1) fail('Split aces cannot be split again.', 409);
+        addBet('split', p.bet, 'table_split');
+        const second = mkPart([p.cards.pop()], p.bet); second.split = true; p.split = true;
+        const aces = p.cards[0].n === 1;
+        p.cards.push(t.deck.pop()); second.cards.push(t.deck.pop());
+        if (aces) { p.aces = second.aces = true; p.state = second.state = 'stand'; }
+        else { if (bjTotal(p.cards) === 21) p.state = 'stand'; if (bjTotal(second.cards) === 21) second.state = 'stand'; }
+        h.parts.splice(h.cur + 1, 0, second);
+      }
+      if (action === 'surrender') {
+        if (h.parts.length !== 1 || p.cards.length !== 2 || p.doubled || p.split) fail('Surrender is only available on your first two cards.', 409);
+        p.state = 'surrender';
+      }
+      s.afk = 0; syncHand(h);
+      if (h.state !== 'playing') advanceBlackjack(t); else t.turnEnds = Date.now() + ms(t.cfg.turn);
       return { ok: true, balance: user(u.id).balance };
     }
     /* trio */
@@ -461,3 +535,6 @@ CREATE INDEX IF NOT EXISTS live_rounds_game ON live_rounds(game,no DESC);`);
   }));
   return { T, tick };
 };
+
+module.exports.rouletteMult = rouletteMult; module.exports.INSIDE = INSIDE;
+module.exports.openPayout = openPayout;

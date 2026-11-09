@@ -48,10 +48,10 @@ public final class MainActivity extends Activity {
        digitally signed address. Only an answer signed with the administrator's key is trusted.
        v7 (faster start): the last working address is opened IMMEDIATELY while the signed address is checked in parallel;
        the page is only switched if the signed address is different (server was restarted). */
-    private static final String POINTER_URL = "http://185.211.103.141:7229/server.json";
+    private static final String POINTER_URL = "http://5.39.63.207:3725/server.json";
     private static final String DEFAULT_ORIGIN = "https://screenshot-austin-entries-superintendent.trycloudflare.com";
     private static final String POINTER_KEY = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE+1OBqTvo9V88iRNXfhZfmChmfrge3njLCvMOzsm8TLgtmKRZWcuj7O0ouHH98b0MISJtNtpmxjULErQzDK6uXg==";
-    private static final String VERSION_LABEL = "v17 · download-once";
+    private static final String VERSION_LABEL = "v8 · landscape lobby";
     private static final int PICK = 77;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private ValueCallback<Uri[]> pendingChooser;
@@ -61,11 +61,8 @@ public final class MainActivity extends Activity {
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         getWindow().setStatusBarColor(BG); getWindow().setNavigationBarColor(BG);
-        getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        if(Build.VERSION.SDK_INT>=28){android.view.WindowManager.LayoutParams lp=getWindow().getAttributes();lp.layoutInDisplayCutoutMode=Build.VERSION.SDK_INT>=30?3:1;getWindow().setAttributes(lp);}
         root=new FrameLayout(this);root.setBackgroundColor(BG);
-        if(Build.VERSION.SDK_INT>=30){getWindow().setDecorFitsSystemWindows(false);root.setOnApplyWindowInsetsListener((v,insets)->{android.graphics.Insets ime=insets.getInsets(android.view.WindowInsets.Type.ime());v.setPadding(0,0,0,ime.bottom);return insets;});}
-        goImmersive();
+        if(Build.VERSION.SDK_INT>=30){getWindow().setDecorFitsSystemWindows(false);root.setOnApplyWindowInsetsListener((v,insets)->{android.graphics.Insets bars=insets.getInsets(android.view.WindowInsets.Type.systemBars()|android.view.WindowInsets.Type.displayCutout()|android.view.WindowInsets.Type.ime());v.setPadding(bars.left,bars.top,bars.right,bars.bottom);return insets;});}
         setContentView(root);
         origin=getPreferences(MODE_PRIVATE).getString("server","");
         start();
@@ -138,7 +135,7 @@ public final class MainActivity extends Activity {
         WebSettings s=web.getSettings();s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);s.setAllowFileAccess(false);s.setAllowContentAccess(false);s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);s.setMediaPlaybackRequiresUserGesture(true);s.setSupportZoom(false);s.setTextZoom(100);s.setCacheMode(WebSettings.LOAD_DEFAULT);CookieManager.getInstance().setAcceptCookie(true);CookieManager.getInstance().setAcceptThirdPartyCookies(web,false);
         web.addJavascriptInterface(new NativeBridge(),"VelvetNative");
         web.setWebChromeClient(new WebChromeClient(){
-            @Override public void onProgressChanged(WebView view,int p){/* the splash stays until the page says it is painted (VelvetNative.ready) */}
+            @Override public void onProgressChanged(WebView view,int p){if(p>=80&&!mainError&&splash!=null)hideSplash();}
             @Override public boolean onShowFileChooser(WebView w,ValueCallback<Uri[]> cb,FileChooserParams params){
                 if(pendingChooser!=null)pendingChooser.onReceiveValue(null);pendingChooser=cb;
                 try{Intent i=new Intent(Intent.ACTION_GET_CONTENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("image/*");startActivityForResult(Intent.createChooser(i,"Choose a photo"),PICK);}
@@ -151,15 +148,7 @@ public final class MainActivity extends Activity {
             @Override public boolean shouldOverrideUrlLoading(WebView view,String url){return !sameOrigin(Uri.parse(url));}
             @Override public void onReceivedError(WebView view,WebResourceRequest request,WebResourceError error){if(request.isForMainFrame())mainFrameFailed();}
             @Override public void onReceivedHttpError(WebView view,WebResourceRequest request,WebResourceResponse response){if(request.isForMainFrame()&&response.getStatusCode()>=400)mainFrameFailed();}
-            @Override public WebResourceResponse shouldInterceptRequest(WebView view,WebResourceRequest req){
-                try{Uri u=req.getUrl();String path=u.getPath();if(!"GET".equals(req.getMethod())||origin.isEmpty()||path==null||!path.startsWith("/art/"))return null;
-                    Uri b=Uri.parse(origin);if(u.getHost()==null||!u.getHost().equalsIgnoreCase(b.getHost()))return null;
-                    String p=path+(u.getQuery()!=null?"?"+u.getQuery():"");java.io.File f=new java.io.File(dlDir(),dlKey(p));if(!f.exists())return null;
-                    WebResourceResponse r=new WebResourceResponse(path.endsWith(".png")?"image/png":"image/jpeg",null,new java.io.FileInputStream(f));
-                    java.util.HashMap<String,String> h=new java.util.HashMap<>();h.put("Cache-Control","max-age=86400");h.put("Access-Control-Allow-Origin","*");r.setResponseHeaders(h);return r;
-                }catch(Exception e){return null;}
-            }
-            @Override public void onPageFinished(WebView view,String url){CookieManager.getInstance().flush();ui.postDelayed(()->{if(!mainError)hideSplash();},8000);}
+            @Override public void onPageFinished(WebView view,String url){CookieManager.getInstance().flush();if(!mainError)hideSplash();}
         });
     }
     /* The remembered address did not answer (server restarted?). Wait for the signed address; if there is none, say so. */
@@ -213,49 +202,11 @@ public final class MainActivity extends Activity {
                 boolean land="landscape".equals(mode);
                 boolean sideways=land||"free".equals(mode);
                 setRequestedOrientation(sideways?ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE:ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
-                goImmersive();
-            });
-        }
-        @JavascriptInterface public void ready(){ui.post(()->hideSplash());}
-        @JavascriptInterface public String deviceId(){
-            try{String a=android.provider.Settings.Secure.getString(getContentResolver(),android.provider.Settings.Secure.ANDROID_ID);if(a==null||a.isEmpty())return "";
-                byte[] h=java.security.MessageDigest.getInstance("SHA-256").digest(("velvet-royale:"+a).getBytes("UTF-8"));StringBuilder sb=new StringBuilder();for(int i=0;i<16;i++)sb.append(String.format("%02x",h[i]));return sb.toString();}catch(Exception e){return "";}
-        }
-        @JavascriptInterface public String kvGet(String k){try{return getSharedPreferences("kv",MODE_PRIVATE).getString(k,"");}catch(Exception e){return "";}}
-        @JavascriptInterface public void kvSet(String k,String v){try{android.content.SharedPreferences.Editor e=getSharedPreferences("kv",MODE_PRIVATE).edit();if(v==null||v.isEmpty())e.remove(k);else e.putString(k,v);e.apply();}catch(Exception ignored){}}
-        @JavascriptInterface public void share(final String text){runOnUiThread(()->{try{Intent i=new Intent(Intent.ACTION_SEND);i.setType("text/plain");i.putExtra(Intent.EXTRA_TEXT,text);startActivity(Intent.createChooser(i,"Share"));}catch(Exception ignored){}});}
-        /* download-once: list of [path,version] pairs in, the ones not yet stored on the phone out */
-        @JavascriptInterface public String missing(String json){
-            try{org.json.JSONArray in=new org.json.JSONArray(json),out=new org.json.JSONArray();android.content.SharedPreferences pr=getSharedPreferences("dlv",MODE_PRIVATE);
-                for(int i=0;i<in.length();i++){org.json.JSONArray it=in.getJSONArray(i);String k=dlKey(it.getString(0));if(!(new java.io.File(dlDir(),k).exists()&&it.getString(1).equals(pr.getString(k,""))))out.put(it);}
-                return out.toString();}catch(Exception e){return "[]";}
-        }
-        @JavascriptInterface public void download(final String job,final String json){
-            new Thread(()->{
-                boolean ok=true;
                 try{
-                    final org.json.JSONArray in=new org.json.JSONArray(json);final int total=in.length();
-                    final java.util.concurrent.atomic.AtomicInteger next=new java.util.concurrent.atomic.AtomicInteger(0),done=new java.util.concurrent.atomic.AtomicInteger(0),fail=new java.util.concurrent.atomic.AtomicInteger(0);
-                    final android.content.SharedPreferences pr=getSharedPreferences("dlv",MODE_PRIVATE);final String base=origin;
-                    Thread[] ws=new Thread[4];
-                    for(int w=0;w<ws.length;w++){ws[w]=new Thread(()->{
-                        int i;while((i=next.getAndIncrement())<total){
-                            try{org.json.JSONArray it=in.getJSONArray(i);String p=it.getString(0),v=it.getString(1);
-                                HttpURLConnection c=(HttpURLConnection)new URL(base+p).openConnection();c.setConnectTimeout(15000);c.setReadTimeout(30000);
-                                if(c.getResponseCode()!=200){fail.incrementAndGet();c.disconnect();}
-                                else{String k=dlKey(p);java.io.File tmp=new java.io.File(dlDir(),k+".tmp"),dst=new java.io.File(dlDir(),k);
-                                    InputStream is=c.getInputStream();java.io.FileOutputStream os=new java.io.FileOutputStream(tmp);byte[] buf=new byte[16384];int n;while((n=is.read(buf))>0)os.write(buf,0,n);os.close();is.close();c.disconnect();
-                                    if(dst.exists())dst.delete();if(tmp.renameTo(dst))pr.edit().putString(k,v).apply();else fail.incrementAndGet();}
-                            }catch(Exception e){fail.incrementAndGet();}
-                            final int d=done.incrementAndGet();
-                            ui.post(()->{if(web!=null)web.evaluateJavascript("window.__dlProgress&&window.__dlProgress('"+job+"',"+d+","+total+")",null);});
-                        }});ws[w].start();}
-                    for(Thread t:ws)t.join();
-                    ok=fail.get()==0;
-                }catch(Exception e){ok=false;}
-                final boolean res=ok;
-                ui.post(()->{if(web!=null)web.evaluateJavascript("window.__dlDone&&window.__dlDone('"+job+"',"+res+")",null);});
-            }).start();
+                    View d=getWindow().getDecorView();
+                    d.setSystemUiVisibility(land?(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_LAYOUT_STABLE):View.SYSTEM_UI_FLAG_VISIBLE);
+                }catch(Exception ignored){}
+            });
         }
         @JavascriptInterface public String version(){return VERSION_LABEL;}
     }
@@ -266,16 +217,6 @@ public final class MainActivity extends Activity {
         web.evaluateJavascript("(function(){var m=document.querySelector('#modal');if(m&&!m.classList.contains('hidden')){document.querySelector('#close-modal').click();return 'handled';}if(typeof closePage==='function'&&closePage())return 'handled';if(typeof current!=='undefined'&&current){leaveGame();return 'handled';}return 'exit';})()",result->{if(!"\"handled\"".equals(result)){new AlertDialog.Builder(this).setTitle("Velvet Royale").setMessage("Accounts and rounds are saved on your game server. Flight time continues while you are away.").setPositiveButton("Keep playing",null).setNegativeButton("Close app",(d,w)->finish()).setNeutralButton("Reconnect",(d,w)->start()).show();}});
     }
     @Override protected void onPause(){if(web!=null){web.evaluateJavascript("if(typeof audio!=='undefined'&&audio)audio.suspend().catch(()=>{});",null);web.onPause();CookieManager.getInstance().flush();}super.onPause();}
-    private java.io.File dlDir(){java.io.File d=new java.io.File(getFilesDir(),"dl");d.mkdirs();return d;}
-    private String dlKey(String p){try{byte[] h=java.security.MessageDigest.getInstance("SHA-256").digest(p.getBytes("UTF-8"));StringBuilder sb=new StringBuilder();for(int i=0;i<12;i++)sb.append(String.format("%02x",h[i]));return sb.toString();}catch(Exception e){return Integer.toHexString(p.hashCode());}}
-    private void goImmersive(){
-        try{
-            View d=getWindow().getDecorView();
-            if(Build.VERSION.SDK_INT>=30){android.view.WindowInsetsController c=getWindow().getInsetsController();if(c!=null){c.hide(android.view.WindowInsets.Type.systemBars());c.setSystemBarsBehavior(android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);}}
-            d.setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_LAYOUT_STABLE|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
-        }catch(Exception ignored){}
-    }
-    @Override public void onWindowFocusChanged(boolean hasFocus){super.onWindowFocusChanged(hasFocus);if(hasFocus)goImmersive();}
-    @Override protected void onResume(){super.onResume();goImmersive();if(web!=null){web.onResume();web.evaluateJavascript("if(typeof audio!=='undefined'&&audio&&sound)audio.resume().catch(()=>{});",null);}}
+    @Override protected void onResume(){super.onResume();if(web!=null){web.onResume();web.evaluateJavascript("if(typeof audio!=='undefined'&&audio&&sound)audio.resume().catch(()=>{});",null);}}
     @Override protected void onDestroy(){if(web!=null){web.destroy();web=null;}super.onDestroy();}
 }

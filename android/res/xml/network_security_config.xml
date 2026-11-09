@@ -3,5 +3,5 @@
     <!-- Everything is HTTPS-only, except the tiny signed address file on the server's fixed address.
          That file is verified with a public key built into the app, so it cannot be forged. -->
     <base-config cleartextTrafficPermitted="false"/>
-    <domain-config cleartextTrafficPermitted="true"><domain includeSubdomains="false">185.211.103.141</domain></domain-config>
+    <domain-config cleartextTrafficPermitted="true"><domain includeSubdomains="false">5.39.63.207</domain></domain-config>
 </network-security-config>

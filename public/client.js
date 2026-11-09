@@ -230,7 +230,7 @@ function openGame(id,resume=false){
   message('Choose your bet and play.');$('#round-reference').textContent='SERVER-VERIFIED PLAY';
   Games[id].open();refreshControls();window.scrollTo(0,0);Music.play(id);
 }
-function leaveGame(){
+function leaveGame(){try{window.gfxClose&&window.gfxClose()}catch{}
   if(!current)return;
   if(Live.active()){Live.close();Music.play('lobby');current=null;round=null;document.body.classList.remove('in-game');$('#lobby').classList.remove('hidden');$('#bottomnav').classList.remove('hidden');sync().then(()=>showBal(me.balance,true)).catch(()=>{});return}
   if(busy){toast('Wait for the current action to finish.');return}
@@ -246,8 +246,9 @@ $('#leave-game').onclick=leaveGame;
 /* generic helper used by every game to start a round */
 async function startRound(extra={},{deduct=true}={}){
   if(pending){toast('Recover your previous request before starting another round.');throw Object.assign(Error('pending'),{silent:true})}
-  if(deduct&&me.balance<bet){const e=Error('Not enough VC. Open the Wallet to deposit.');e.needVC=true;throw e}
-  if(deduct)showBal(me.balance-bet,true);
+  const stake=extra.bet??bet;
+  if(deduct&&me.balance<stake){const e=Error('Not enough VC. Open the Wallet to deposit.');e.needVC=true;throw e}
+  if(deduct)showBal(me.balance-stake,true);
   try{return await mutation('/api/play',{game:current,bet,...extra})}
   catch(e){showBal(me.balance,true);throw e}
 }

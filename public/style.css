@@ -1445,3 +1445,51 @@ body.in-chat #bottomnav{display:none!important}
  .pp-grp{padding:3px 0}.pp-grp .pp-row{padding-top:3px;padding-bottom:3px}
  .pp-out{align-self:flex-end}
 }
+
+/* ===== v36: picture pop-up pickers (risk / difficulty) ===== */
+.gs-btn{display:flex;align-items:center;gap:8px;height:38px;padding:0 12px 0 6px;border-radius:12px;border:2px solid var(--c,#8a6cf0);background:linear-gradient(#2d1b63,#1a0f3d);color:#fff;font:inherit;cursor:pointer;box-shadow:0 0 12px color-mix(in srgb,var(--c,#8a6cf0) 45%,transparent),inset 0 1px 0 rgba(255,255,255,.18)}
+.gs-btn:disabled{opacity:.55}.gs-btn:active{transform:scale(.97)}
+.gs-bi{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff3,transparent 60%),var(--c,#8a6cf0);font-size:16px}
+.gs-bt{display:flex;flex-direction:column;align-items:flex-start;line-height:1.05}.gs-bt em{font:800 8px system-ui;font-style:normal;letter-spacing:.14em;color:#b9a7e6}.gs-bt b{font:900 12px system-ui;letter-spacing:.05em;color:#ffe9a8}
+.gs-ch{color:#ffd36b;font-size:12px}
+.gs-ov{position:fixed;inset:0;z-index:120;display:flex;align-items:center;justify-content:center;padding:10px;background:radial-gradient(circle at 50% 40%,rgba(60,30,120,.55),rgba(4,1,12,.88));animation:gsIn .18s ease-out}.gs-ov.out{opacity:0;transition:opacity .15s}
+@keyframes gsIn{from{opacity:0}}
+.gs-box{position:relative;max-width:min(96vw,640px);max-height:96vh;padding:14px 16px 16px;border-radius:20px;background:linear-gradient(#2f1c68,#150a34);border:2px solid #d9aa3d;box-shadow:0 0 0 3px #0a0420,0 14px 50px #000c,0 0 40px rgba(255,200,70,.18);animation:gsPop .22s cubic-bezier(.2,1.3,.4,1)}
+@keyframes gsPop{from{transform:scale(.88);opacity:0}}
+.gs-box h3{margin:0 34px 10px 0;text-align:center;font:900 15px Georgia,serif;letter-spacing:.16em;color:#ffd36b;text-shadow:0 2px 0 #5b3300}
+.gs-x{position:absolute;right:8px;top:8px;width:28px;height:28px;border-radius:50%;border:2px solid #fff;background:#e0334f;color:#fff;font-weight:900;font-size:13px;line-height:1;cursor:pointer}
+.gs-row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.gs-card{position:relative;display:flex;flex-direction:column;align-items:center;gap:5px;width:132px;padding:12px 8px 12px;border-radius:16px;border:2px solid color-mix(in srgb,var(--c) 60%,#fff 0%);background:linear-gradient(160deg,color-mix(in srgb,var(--c) 38%,#1a0d3e),#150a30 75%);color:#fff;cursor:pointer;font:inherit;transition:transform .12s}
+.gs-card:active{transform:scale(.96)}.gs-card.on{box-shadow:0 0 0 3px #ffd36b,0 0 22px var(--c);transform:translateY(-2px)}
+.gs-ic{display:grid;place-items:center;width:52px;height:52px;border-radius:50%;font-size:28px;background:radial-gradient(circle at 35% 28%,#fff6,transparent 55%),var(--c);box-shadow:0 4px 12px #0008,inset 0 -3px 6px #0004}
+.gs-card b{font:900 13px system-ui;letter-spacing:.07em;color:#fff3c8}.gs-card small{font:600 10.5px/1.25 system-ui;color:#d9ccff;text-align:center;min-height:26px}
+.gs-ck{position:absolute;top:6px;right:6px;width:18px;height:18px;border-radius:50%;background:#ffd36b;color:#3a1f00;font:900 11px/18px system-ui;font-style:normal;text-align:center;display:none}.gs-card.on .gs-ck{display:block}
+@media (orientation:landscape) and (max-height:520px){.gs-box{padding:8px 12px 10px}.gs-box h3{font-size:13px;margin-bottom:6px}.gs-card{width:112px;padding:8px 6px;gap:3px}.gs-ic{width:40px;height:40px;font-size:22px}.gs-card small{min-height:0}}
+
+/* v38 multi-bet tables (Baccarat, Sic Bo): chip stacks on zones, pair row, tabbed Sic Bo board */
+.bc-zones button,.sb-zones button{position:relative}
+.zst{position:absolute;right:-4px;top:-9px;min-width:30px;padding:2px 6px;border-radius:999px;font-style:normal;font-size:11px;font-weight:900;line-height:1.2;color:#2a1700;background:radial-gradient(circle at 35% 30%,#fff3b8,#f0b73a 60%,#b9780c);border:2px dashed #fff8;box-shadow:0 2px 6px #000a;pointer-events:none}
+.bc-zones.bc-pairs{padding-top:12px}.bc-zones.bc-pairs button{min-height:38px}
+.bc-zones button.won,.sb-zones button.won{background:linear-gradient(#5be38a,#1f9e55);border-color:#b8ffd0;color:#032a14;box-shadow:0 0 16px #5be38a99}
+.bc-zones button.push{background:linear-gradient(#6fb6ff,#3a78d8);border-color:#cfe4ff;color:#021a3a}
+.bc-zones button.lost,.sb-zones button.lost{background:linear-gradient(#3a1230,#220a1c)!important;border-color:#7a2a4a!important;color:#b9889f!important;box-shadow:none!important}
+.bc-zones button.on:not(.won):not(.push):not(.lost),.sb-zones button.on:not(.won):not(.lost){background:linear-gradient(#3a2780,#251357);border-color:#ffd36b;color:#fff}
+.sb2{flex:1;display:flex;flex-direction:column;gap:6px;padding:0 8px 8px}
+.sb2 .sb-dice{padding:8px 0 4px;gap:12px}.sb2 .sb-die{width:52px;height:52px;padding:7px}
+.sb2-board{display:flex;flex-direction:column;gap:7px}
+.sb-tabs{display:flex;gap:5px;overflow-x:auto;scrollbar-width:none}.sb-tabs::-webkit-scrollbar{display:none}
+.sb-tabs button{flex:1 0 auto;padding:7px 10px;border-radius:999px;border:2px solid #42307f;background:#1b0f40;color:#cdbdf5;font-size:11px;font-weight:900;letter-spacing:.06em;white-space:nowrap;position:relative}
+.sb-tabs button.cur{background:linear-gradient(#ffd36b,#e9a321);color:#2a1700;border-color:#ffd36b}
+.sb-tabs button.has:not(.cur)::after{content:"";position:absolute;right:4px;top:3px;width:8px;height:8px;border-radius:50%;background:#ffd36b;box-shadow:0 0 6px #ffd36b}
+.sb-zones{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:9px 7px;padding-top:6px}
+.sb-zones button{min-height:46px;border-radius:12px;border:2px solid #42307f;background:#1b0f40;color:#e9ddff;font-weight:900;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:4px 2px}
+.sb-zones button small{font-size:9.5px;font-weight:700;opacity:.8}
+.sb-zones button.z-triple,.sb-zones button.z-trip{border-color:#ff5a7a}
+.sb-zones button:disabled{opacity:.6}
+@media (orientation:landscape) and (max-height:520px){
+  .sb2{flex-direction:row;align-items:flex-start;gap:12px}.sb2 .sb-dice{flex-direction:column;padding:10px 4px;gap:8px}.sb2 .sb-die{width:46px;height:46px;padding:6px}
+  .sb2-board{flex:1;min-width:0}.sb-zones{grid-template-columns:repeat(auto-fill,minmax(62px,1fr));gap:8px 6px}.sb-zones button{min-height:38px}
+  .bc{padding-top:8px}.bc-side{min-height:112px}
+}
+
+.sb-zones button b{white-space:nowrap}.sb-zones button.z-big b,.sb-zones button.z-small b{font-size:15px}.sb-zones button.z-triple b{font-size:12px}

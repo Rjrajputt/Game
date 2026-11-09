@@ -326,7 +326,7 @@ function beginFlight(r){
 async function start(){
   if(busy)return;lock(true);setWin(0,false);end=null;message('Preparing for takeoff…');
   let data;
-  try{data=await startRound({})}
+  try{const au=+($('#cr-auto')?.value||0);data=await startRound(au>0?{auto:au}:{})}
   catch(e){if(!e.silent){message(e.message,'lose');toast(e.message)}lock(false);buttons();return}
   round=data.round;setBalance(data.balance,false);
   lock(false);
@@ -345,7 +345,7 @@ function open(){
   $('#game-stage').innerHTML='<div class="flight-scene"><div class="crash-hist" id="crash-hist"></div><canvas id="flight-canvas" aria-label="Flight"></canvas></div>';
   canvas=$('#flight-canvas');c=canvas.getContext('2d');
   seed=Array.from({length:60},(_,i)=>({x:Math.random(),y:Math.random(),z:1+Math.floor(Math.random()*2.4)}));
-  $('#game-actions').innerHTML='<div class="act" id="cr-idle"><button class="btn-gold big" id="cr-start">START FLIGHT</button></div><div class="act hidden" id="cr-play"><button class="btn-gold big collect" id="cr-collect">COLLECT</button></div>';
+  $('#game-actions').innerHTML='<div class="act" id="cr-idle"><select id="cr-auto" aria-label="Auto cash-out"><option value="0">AUTO CASH-OUT · OFF</option><option value="1.5">AUTO at 1.5×</option><option value="2">AUTO at 2×</option><option value="3">AUTO at 3×</option><option value="5">AUTO at 5×</option><option value="10">AUTO at 10×</option><option value="25">AUTO at 25×</option></select><button class="btn-gold big" id="cr-start">START FLIGHT</button></div><div class="act hidden" id="cr-play"><button class="btn-gold big collect" id="cr-collect">COLLECT</button></div>';
   $('#cr-start').onclick=start;$('#cr-collect').onclick=collect;
   ro?.disconnect();ro=new ResizeObserver(()=>size());ro.observe($('#game-stage'));
   renderHist();
