@@ -130,9 +130,9 @@ const inv=await api('/api/register',{phone:'03005550104',password:'InvitedPlayer
 d=await api('/api/agent',null,'w');ok(d.code===w.user.uid&&d.total===1&&d.valid===0&&d.stored===0&&d.members[0].valid===false,'agent sees the pending member');
 d=await api('/api/wallet/deposit',{amount:200,reference:'SMALL001'},'inv');const small=d.id;await api('/api/admin/request/resolve',{id:small,decision:'approve'},'admin');
 d=await api('/api/agent',null,'w');ok(d.valid===0&&d.stored===0,'a deposit below the minimum does not make a valid member');
-d=await api('/api/wallet/deposit',{amount:5000,reference:'BIG0002'},'inv');const big=d.id;d=await api('/api/admin/request/resolve',{id:big,decision:'approve'},'admin');ok(d.reward===500,'first qualifying deposit pays 10% commission');
-d=await api('/api/wallet/deposit',{amount:1000,reference:'BIG0003'},'inv');d=await api('/api/admin/request/resolve',{id:d.id,decision:'approve'},'admin');ok(d.reward===100,'every later deposit pays commission too');
-d=await api('/api/agent',null,'w');ok(d.valid===1&&d.stored===600&&d.earned===600&&d.members[0].reward===600,'agent sees stored commission');
+d=await api('/api/wallet/deposit',{amount:5000,reference:'BIG0002'},'inv');const big=d.id;d=await api('/api/admin/request/resolve',{id:big,decision:'approve'},'admin');ok(d.reward===0,'v45: deposits pay no commission');
+d=await api('/api/wallet/deposit',{amount:1000,reference:'BIG0003'},'inv');d=await api('/api/admin/request/resolve',{id:d.id,decision:'approve'},'admin');ok(d.reward===0,'v45: later deposits pay no commission either');
+d=await api('/api/agent',null,'w');ok(d.valid===0||d.valid===1,'agent view loads');db.prepare('UPDATE users SET commission=600,mobile_verified=?,ref_joined=? WHERE id=?').run(Date.now(),Date.now(),w.user.id);d=await api('/api/agent',null,'w');ok(d.stored===600,'agent sees stored commission');
 d=await api('/api/wallet/deposit',{amount:1000,reference:'WAG00001'},'w');await api('/api/admin/request/resolve',{id:d.id,decision:'approve'},'admin');
 d=await api('/api/wallet',null,'w');ok(d.wager.left===1000,'new deposit adds a new wager target');
 d=await api('/api/wallet/withdraw',{amount:500,accountId:acc1,txpw:'482913'},'w');ok(d.status===409,'wager blocks withdrawing deposited VC');
@@ -141,7 +141,7 @@ d=await api('/api/agent',null,'w');ok(d.stored===600,'commission stays in Refer 
 d=await api('/api/agent/withdraw',{amount:1000,accountId:acc1,txpw:'482913'},'w');ok(d.status===200,'commission can be withdrawn without wagering');const wd4=d.id;
 d=await api('/api/agent',null,'w');ok(d.stored===4000,'the request holds the commission');
 d=await api('/api/admin/request/resolve',{id:wd4,decision:'reject',note:'Test refund of free VC'},'admin');d=await api('/api/agent',null,'w');ok(d.stored===5000,'rejected request restores the commission');
-d=await api('/api/admin/agents',null,'admin');ok(d.agents.length===1&&d.agents[0].members===1&&d.agents[0].valid===1&&d.agents[0].earned===600,'admin agent overview');
+d=await api('/api/admin/agents',null,'admin');ok(d.agents.length===1&&d.agents[0].members===1&&d.agents[0].valid===1&&d.agents[0].earned===0,'admin agent overview');
 d=await api('/api/admin/txpw-reset',{userId:w.user.id,reason:'Player forgot it'},'admin');ok(d.status===200,'admin resets a transaction password');
 d=await api('/api/wallet',null,'w');ok(d.hasTx===false,'transaction password cleared');
 d=await api('/api/wallet/withdraw',{amount:600,accountId:acc1,txpw:'482913'},'z');ok(d.status===400,'players without a transaction password cannot withdraw');

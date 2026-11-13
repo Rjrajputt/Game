@@ -52,6 +52,7 @@ async function cards(){
 }
 
 /* ---------- small window: bind a phone number / an email (the email is proven with a 6-digit code) ---------- */
+window.phoneSheet=done=>bindDialog('phone',{},done||(()=>{}));
 function bindDialog(kind,s,done){
   const d=document.createElement('div');d.className='pp-dlg';d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');
   const shut=()=>{clearInterval(tm);d.remove()};let tm=0,email='';
@@ -59,13 +60,29 @@ function bindDialog(kind,s,done){
   const box=h=>{d.innerHTML=`<div class="pp-db"><button class="pp-dx" aria-label="Close">✕</button>${h}</div>`;d.querySelector('.pp-dx').onclick=shut};
   const err=m=>{const e=d.querySelector('.pp-err');if(e)e.textContent=m||''};
   function phoneStep(){
-    box(`<h3>${s.mobile?'Change phone number':'Bind phone number'}</h3><p class="pp-p">Enter your mobile number.</p>
+    box(`<h3>${s.mobile?'Change phone number':'Verify phone number'}</h3><p class="pp-p">Enter your mobile number. We will send a 6-digit code by SMS.</p>
      <input id="pp-in" type="tel" inputmode="tel" autocomplete="tel" placeholder="03001234567 or +923001234567" maxlength="20" value="">
-     <div class="pp-err" role="alert"></div><button class="pp-go" id="pp-go">SAVE NUMBER</button>
-     <p class="pp-p small">SMS code verification will be added soon. Until then your number is saved as “not verified”.</p>`);
+     <div class="pp-err" role="alert"></div><button class="pp-go" id="pp-go">SEND CODE</button>`);
     const inp=d.querySelector('#pp-in'),go=d.querySelector('#pp-go');setTimeout(()=>inp.focus(),50);
-    const save=async()=>{go.disabled=true;err('');try{await api('/api/bind/phone',{phone:inp.value},crypto.randomUUID());toast('Phone number saved');shut();done()}catch(e){err(e.message);go.disabled=false}};
+    const save=async()=>{go.disabled=true;err('');try{const r=await api('/api/phone/send',{phone:inp.value},crypto.randomUUID());
+      if(r.verified){toast('Phone already verified');shut();done();return}
+      if(r.sent===false){err(r.error||'Please wait before asking for another code.');smsStep(r.mobile,r.resendIn,false);return}
+      smsStep(r.mobile,r.resendIn,r.byAdmin)}catch(e){err(e.message);go.disabled=false}};
     go.onclick=save;inp.onkeydown=e=>{if(e.key==='Enter')save()};
+  }
+  function smsStep(masked,wait,byAdmin){
+    let left=wait||0;
+    box(`<h3>Enter the code</h3><p class="pp-p">${byAdmin?'SMS sending is not switched on yet. Ask <b>Customer Support</b> for your code for <b>'+esc(masked)+'</b>.':'We sent a 6-digit SMS code to <b>'+esc(masked)+'</b>.'} The code works for 10 minutes and allows 5 tries.</p>
+     <input id="pp-in" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••" class="pp-code">
+     <div class="pp-err" role="alert"></div><button class="pp-go" id="pp-go">VERIFY</button>
+     <div class="pp-links"><button id="pp-rs" disabled>Resend code</button><button id="pp-ch">Change number</button></div>`);
+    const inp=d.querySelector('#pp-in'),go=d.querySelector('#pp-go'),rs=d.querySelector('#pp-rs');setTimeout(()=>inp.focus(),50);
+    const fmtT=t=>t>=120?Math.ceil(t/60)+' min':t+'s';
+    const tick=()=>{rs.disabled=left>0;rs.textContent=left>0?`Resend code (${fmtT(left)})`:'Resend code'};tick();clearInterval(tm);tm=setInterval(()=>{if(left>0){left--;tick()}},1000);
+    const ok=async()=>{go.disabled=true;err('');try{await api('/api/phone/confirm',{code:inp.value},crypto.randomUUID());toast('Phone number verified ✓');shut();try{const m=await api('/api/me');me=m.user;window.onMe&&window.onMe()}catch{}done()}catch(e){err(e.message);go.disabled=false}};
+    go.onclick=ok;inp.onkeydown=e=>{if(e.key==='Enter')ok()};
+    rs.onclick=async()=>{rs.disabled=true;err('');try{const r=await api('/api/phone/send',{},crypto.randomUUID());left=r.resendIn||60;if(r.sent===false)err(r.error||'');else toast('New code sent');tick()}catch(e){err(e.message);left=5;tick()}};
+    d.querySelector('#pp-ch').onclick=()=>{clearInterval(tm);phoneStep()};
   }
   function emailStep(){
     box(`<h3>Bind email</h3><p class="pp-p">Enter your email address. We will send a 6-digit code to it.</p>
@@ -89,7 +106,7 @@ function bindDialog(kind,s,done){
     d.querySelector('#pp-ch').onclick=()=>{clearInterval(tm);emailStep()};
   }
   document.body.appendChild(d);
-  kind==='phone'?phoneStep():emailStep();
+  if(kind==='phone'){api('/api/phone/status').then(st=>{if(st.hasMobile&&!st.verified&&st.resendIn>0)smsStep(st.mobile,st.resendIn,st.byAdmin);else phoneStep()}).catch(phoneStep)}else emailStep();
 }
 /* ---------- profile panel (ID, password, picture, balances, log out) ---------- */
 const AV_COUNT=10;

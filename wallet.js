@@ -8,12 +8,12 @@ const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const DEFAULTS = {
   pay_info: 'Ask your administrator how to send your payment. After you pay, enter the transaction ID or sender number in the request.',
   wd_info: 'Pick an amount, choose your linked account and enter your transaction password.',
-  dep_min: '100', dep_max: '100000', wd_options: '500,1000,2000,3000,5000',
+  dep_min: '100', dep_max: '100000', wd_options: '100,300,500,1000,2000,5000,10000,50000',
   wager_mult: '1', ref_percent: '10', ref_min_dep: '500', signup_bonus: '0', share_url: '',
-  wd_daily: '3', cwd_min: '1000', cwd_max: '10000', cwd_daily: '5', ref_bet_bp: '100', promo_on: '1', promo_wager: '2'
+  wd_daily: '3', cwd_min: '1000', cwd_max: '10000', cwd_daily: '5', ref_bet_bp: '100', ref_l1_bp: '18', ref_l2_bp: '6', promo_on: '1', promo_wager: '2'
 };
 const NUM = ['dep_min', 'dep_max', 'wager_mult', 'ref_percent', 'ref_min_dep', 'signup_bonus'];
-const NUM2 = ['wd_daily', 'cwd_min', 'cwd_max', 'cwd_daily', 'ref_bet_bp', 'promo_on', 'promo_wager'];
+const NUM2 = ['wd_daily', 'cwd_min', 'cwd_max', 'cwd_daily', 'ref_l1_bp', 'ref_l2_bp', 'promo_on', 'promo_wager'];
 const TZ = 5 * 3600000; /* Pakistan time */
 const dayKey = ms => Math.floor((ms + TZ) / 86400000), dayStart = k => k * 86400000 - TZ;
 const GAME_NAMES = {
@@ -62,11 +62,16 @@ CREATE TABLE IF NOT EXISTS ref_bettors(user_id INTEGER NOT NULL,bucket INTEGER N
     if (!cols.includes('source')) db.exec('ALTER TABLE payment_requests ADD COLUMN source TEXT'); }
 
   const config = () => readConfig(db);
+  /* v45: new default limits are applied once, afterwards the administrator can change them freely */
+  if (!db.prepare("SELECT 1 FROM settings WHERE key='limits_v45'").get()) {
+    const up0 = db.prepare('INSERT INTO settings VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value');
+    for (const [k, v] of Object.entries({ wd_options: '100,300,500,1000,2000,5000,10000,50000', wd_daily: '3', cwd_min: '1000', cwd_max: '10000', cwd_daily: '5', limits_v45: '1' })) up0.run(k, v);
+  }
   const audit = (actor, target, action, detail) => db.prepare('INSERT INTO audit(actor,target,action,detail,created) VALUES(?,?,?,?,?)').run(actor, target, action, detail, Date.now());
   const playerOnly = req => { if (req.user.role !== 'player') fail('Use a player account for the wallet.'); };
   const text = (v, min, max, label) => { const s = String(v ?? '').replace(/\s+/g, ' ').trim(); if (s.length < min || s.length > max) fail(label + ' must be ' + min + '–' + max + ' characters.'); return s; };
   const wagerInfo = u => { const w = wageredTotal(db, u.id); return { target: u.wager_target, wagered: w, left: Math.max(0, u.wager_target - w) }; };
-  const pub = r => ({ id: r.id, kind: r.kind, source: r.source || null, amount: r.amount, details: r.details, status: r.status, note: r.note || '', created: r.created, resolved: r.resolved });
+  const pub = r => ({ held: !!r.held && r.status === 'pending', id: r.id, kind: r.kind, source: r.source || null, amount: r.amount, details: r.details, status: r.status, note: r.note || '', created: r.created, resolved: r.resolved });
   const mask = p => { p = String(p || ''); const i = p.indexOf('@'); return i > 0 ? p.slice(0, Math.min(2, i)) + '***' + p.slice(i) : p.replace(/^(.{4}).*(.{3})$/, '$1***$2'); };
 
   /* ---------- transaction password ---------- */
@@ -167,7 +172,7 @@ CREATE TABLE IF NOT EXISTS ref_bettors(user_id INTEGER NOT NULL,bucket INTEGER N
   }));
 
   app.post('/api/wallet/withdraw', auth, txGate, mutation('wwithdraw', req => {
-    needPhone(req);
+    needPhone(req); { const b = app.locals.wdBlock(req.user.id, false); if (b) fail(b, 403); }
     const c = config(), amount = req.body.amount, u = user(req.user.id);
     if (!Number.isInteger(amount) || !c.wd_options.includes(amount)) fail('Choose one of the withdrawal amounts: ' + c.wd_options.map(n => n.toLocaleString('en-US')).join(', ') + ' VC.');
     const acc = payoutAccount(req, u);
@@ -186,7 +191,10 @@ CREATE TABLE IF NOT EXISTS ref_bettors(user_id INTEGER NOT NULL,bucket INTEGER N
   }));
 
   /* commission is withdrawn straight from the Refer & Earn balance: no wager, its own daily limit and amount range */
-  app.post('/api/agent/withdraw', auth, txGate, mutation('cwithdraw', req => {
+  /* v46: commission withdrawals no longer ask for the transaction password */
+  const noTx = (req, res, next) => { playerOnly(req); if (req.body) delete req.body.txpw; next(); };
+  app.post('/api/agent/withdraw', auth, noTx, mutation('cwithdraw', req => {
+    { const b = app.locals.wdBlock(req.user.id, true); if (b) fail(b, 403); }
     const c = config(), amount = req.body.amount, u = user(req.user.id);
     if (!Number.isInteger(amount) || amount < c.cwd_min || amount > c.cwd_max) fail('A commission withdrawal must be between ' + c.cwd_min.toLocaleString('en-US') + ' and ' + c.cwd_max.toLocaleString('en-US') + ' VC.');
     const acc = payoutAccount(req, u);
@@ -206,6 +214,7 @@ CREATE TABLE IF NOT EXISTS ref_bettors(user_id INTEGER NOT NULL,bucket INTEGER N
   app.post('/api/wallet/cancel', auth, mutation('wcancel', req => {
     playerOnly(req); const r = db.prepare('SELECT * FROM payment_requests WHERE id=? AND user_id=?').get(req.body.id, req.user.id);
     if (!r) fail('Request not found.', 404); if (r.status !== 'pending') fail('This request was already ' + r.status + '.', 409);
+    if (r.held) fail('This request is under review and cannot be cancelled right now. Contact Customer Support.', 409);
     db.prepare("UPDATE payment_requests SET status='cancelled',resolved=? WHERE id=?").run(Date.now(), r.id);
     let balance = user(req.user.id).balance;
     if (r.kind === 'withdraw') balance = refund(r, null, 'Cancelled request #' + r.id);
@@ -235,42 +244,52 @@ CREATE TABLE IF NOT EXISTS ref_bettors(user_id INTEGER NOT NULL,bucket INTEGER N
   ledger.betHook = (memberId, amount) => {
     const m = db.prepare('SELECT referrer,dep_total FROM users WHERE id=?').get(memberId);
     if (!m || !m.referrer || !(m.dep_total >= Number(readSet(db, 'ref_min_dep')))) return;   /* only friends who have really deposited the minimum */
-    const bp = Number(readSet(db, 'ref_bet_bp')); if (!(bp > 0)) return;
-    const up = m.referrer, bucket = Math.floor(Date.now() / 3600000) * 3600000;
-    db.prepare('UPDATE users SET commission_micro=commission_micro+? WHERE id=?').run(amount * bp, up);
-    const whole = Math.floor(db.prepare('SELECT commission_micro n FROM users WHERE id=?').get(up).n / 10000);
-    if (whole > 0) db.prepare('UPDATE users SET commission=commission+?,commission_micro=commission_micro-? WHERE id=?').run(whole, whole * 10000, up);
-    db.prepare('INSERT INTO ref_hourly(user_id,bucket,bet_sum,bettors,commission) VALUES(?,?,?,0,?) ON CONFLICT(user_id,bucket) DO UPDATE SET bet_sum=bet_sum+excluded.bet_sum,commission=commission+excluded.commission').run(up, bucket, amount, whole);
-    if (db.prepare('INSERT OR IGNORE INTO ref_bettors(user_id,bucket,member) VALUES(?,?,?)').run(up, bucket, memberId).changes) db.prepare('UPDATE ref_hourly SET bettors=bettors+1 WHERE user_id=? AND bucket=?').run(up, bucket);
+    const bucket = Math.floor(Date.now() / 3600000) * 3600000;
+    const pay = (up, bp, lvl) => {
+      if (!(bp > 0) || !up) return;
+      db.prepare('UPDATE users SET commission_micro=commission_micro+? WHERE id=?').run(amount * bp, up);
+      const whole = Math.floor(db.prepare('SELECT commission_micro n FROM users WHERE id=?').get(up).n / 10000);
+      if (whole > 0) db.prepare('UPDATE users SET commission=commission+?,commission_micro=commission_micro-? WHERE id=?').run(whole, whole * 10000, up);
+      db.prepare('INSERT INTO ref_hourly(user_id,bucket,bet_sum,bettors,commission,com2) VALUES(?,?,?,0,?,?) ON CONFLICT(user_id,bucket) DO UPDATE SET bet_sum=bet_sum+excluded.bet_sum,commission=commission+excluded.commission,com2=com2+excluded.com2').run(up, bucket, amount, whole, lvl === 2 ? whole : 0);
+      if (db.prepare('INSERT OR IGNORE INTO ref_bettors(user_id,bucket,member) VALUES(?,?,?)').run(up, bucket, memberId).changes) db.prepare('UPDATE ref_hourly SET bettors=bettors+1 WHERE user_id=? AND bucket=?').run(up, bucket);
+    };
+    pay(m.referrer, Number(readSet(db, 'ref_l1_bp')), 1);
+    const up2 = db.prepare('SELECT referrer FROM users WHERE id=?').get(m.referrer);
+    if (up2 && up2.referrer && up2.referrer !== memberId) pay(up2.referrer, Number(readSet(db, 'ref_l2_bp')), 2);
   };
   const maskName = (name, uid) => (String(name || 'Player').replace(/[^\p{L}\p{N} ]/gu, '').trim().slice(0, 3) || 'Pla') + '***' + String(uid).slice(-2);
 
   /* ---------- agent / referral ---------- */
   app.get('/api/agent', auth, (req, res) => {
     playerOnly(req); const c = config(), u = user(req.user.id), now = Date.now(), t0 = dayStart(dayKey(now));
-    const members = db.prepare("SELECT m.id,m.uid,m.name,m.phone,m.created,m.dep_total,(SELECT MAX(created) FROM ledger WHERE user_id=m.id) last,(SELECT COALESCE(SUM(amount),0) FROM commissions WHERE from_user=m.id AND user_id=?) reward FROM users m WHERE m.referrer=? ORDER BY m.id DESC LIMIT 300").all(u.id, u.id);
-    const earnedDep = db.prepare('SELECT COALESCE(SUM(amount),0) n FROM commissions WHERE user_id=?').get(u.id).n;
+    const ex = db.prepare('SELECT mobile,mobile_verified,ref_joined FROM users WHERE id=?').get(u.id);
+    const members = db.prepare('SELECT m.id,m.uid,m.name,m.mobile,m.mobile_verified,m.created,m.dep_total,(SELECT MAX(created) FROM ledger WHERE user_id=m.id) last FROM users m WHERE m.referrer=? ORDER BY m.id DESC LIMIT 300').all(u.id);
+    const agents = db.prepare(`SELECT m.uid,m.mobile,m.mobile_verified,
+        (SELECT COUNT(*) FROM users x WHERE x.referrer=m.id) total,(SELECT COUNT(*) FROM users x WHERE x.referrer=m.id AND x.created>=?) today,
+        (SELECT COALESCE(SUM(x.dep_total),0) FROM users x WHERE x.referrer=m.id) recharge,
+        (SELECT COALESCE(SUM(l.delta),0) FROM ledger l JOIN users x ON x.id=l.user_id WHERE x.referrer=m.id AND l.kind IN ('deposit','seller_recv') AND l.created>=?) rechargeToday
+      FROM users m WHERE m.referrer=? AND EXISTS(SELECT 1 FROM users x WHERE x.referrer=m.id) ORDER BY total DESC LIMIT 200`).all(t0, t0, u.id);
     const earnedBet = db.prepare('SELECT COALESCE(SUM(commission),0) n FROM ref_hourly WHERE user_id=?').get(u.id).n;
-    const todayDep = db.prepare('SELECT COALESCE(SUM(amount),0) n FROM commissions WHERE user_id=? AND created>=?').get(u.id, t0).n;
-    const todayBetRow = db.prepare('SELECT COALESCE(SUM(bet_sum),0) bet,COALESCE(SUM(commission),0) com FROM ref_hourly WHERE user_id=? AND bucket>=?').get(u.id, t0);
+    const earnedLegacy = db.prepare('SELECT COALESCE(SUM(amount),0) n FROM commissions WHERE user_id=?').get(u.id).n;
+    const todayRow = db.prepare('SELECT COALESCE(SUM(bet_sum),0) bet,COALESCE(SUM(commission),0) com FROM ref_hourly WHERE user_id=? AND bucket>=?').get(u.id, t0);
     const dayExpr = "strftime('%Y-%m-%d',(bucket+" + TZ + ")/1000,'unixepoch')";
-    const betDays = db.prepare(`SELECT ${dayExpr} d,SUM(bet_sum) bet,SUM(commission) com FROM ref_hourly WHERE user_id=? AND bucket>=? GROUP BY d`).all(u.id, now - 30 * 86400000);
-    const depDays = db.prepare("SELECT strftime('%Y-%m-%d',(created+" + TZ + ")/1000,'unixepoch') d,SUM(amount) com,SUM(deposit_amount) dep FROM commissions WHERE user_id=? AND created>=? GROUP BY d").all(u.id, now - 30 * 86400000);
-    const days = {}; for (const r of betDays) days[r.d] = { date: r.d, bet: r.bet, betCom: r.com, depCom: 0, dep: 0 };
-    for (const r of depDays) { (days[r.d] = days[r.d] || { date: r.d, bet: 0, betCom: 0, depCom: 0, dep: 0 }).depCom = r.com; days[r.d].dep = r.dep; }
-    const rank = db.prepare("SELECT user_id,SUM(c) tot FROM (SELECT user_id,commission c FROM ref_hourly WHERE bucket>=? UNION ALL SELECT user_id,amount FROM commissions WHERE created>=?) GROUP BY user_id HAVING tot>0 ORDER BY tot DESC LIMIT 10").all(t0, t0)
-      .map((r, i) => { const x = db.prepare('SELECT uid,name FROM users WHERE id=?').get(r.user_id); return { rank: i + 1, who: maskName(x.name, x.uid), amount: r.tot, me: r.user_id === u.id }; });
+    const days = db.prepare(`SELECT ${dayExpr} date,SUM(bet_sum) bet,SUM(commission) com,SUM(com2) com2 FROM ref_hourly WHERE user_id=? AND bucket>=? GROUP BY date ORDER BY date DESC`).all(u.id, now - 30 * 86400000);
+    const rank = db.prepare('SELECT user_id,SUM(commission) tot FROM ref_hourly WHERE bucket>=? GROUP BY user_id HAVING tot>0 ORDER BY tot DESC LIMIT 10').all(t0)
+      .map((r, i) => { const x = db.prepare('SELECT uid FROM users WHERE id=?').get(r.user_id); return { rank: i + 1, code: String(x.uid).slice(0, 2) + '**' + String(x.uid).slice(-2), amount: r.tot, invites: db.prepare('SELECT COUNT(*) n FROM users WHERE referrer=?').get(r.user_id).n, me: r.user_id === u.id }; });
+    const mob = m => (m.mobile && m.mobile_verified > 0) ? m.mobile.slice(0, 4) + '•••••' + m.mobile.slice(-3) : '';
     res.json({
-      code: u.uid, stored: u.commission, earned: earnedDep + earnedBet, earnedDep, earnedBet, percent: c.ref_percent, betPercent: c.ref_bet_bp / 100, minDeposit: c.ref_min_dep, shareUrl: c.share_url,
-      today: { commission: todayDep + todayBetRow.com, bet: todayBetRow.bet },
-      members: members.map(m => ({ uid: m.uid, name: m.name, phone: mask(m.phone), joined: m.created, valid: m.reward > 0, deposited: m.dep_total, reward: m.reward, active: !!(m.last && m.last >= now - 7 * 86400000), last: m.last || m.created })),
-      total: members.length, valid: members.filter(m => m.reward > 0).length, activeNow: members.filter(m => m.last && m.last >= t0).length,
-      hours: db.prepare('SELECT bucket,bet_sum bet,bettors,commission FROM ref_hourly WHERE user_id=? ORDER BY bucket DESC LIMIT 72').all(u.id),
-      days: Object.values(days).sort((a, b) => b.date < a.date ? -1 : 1),
-      ranking: rank, myToday: todayDep + todayBetRow.com,
-      history: db.prepare('SELECT c.amount,c.deposit_amount,c.created,m.uid,m.name FROM commissions c JOIN users m ON m.id=c.from_user WHERE c.user_id=? ORDER BY c.id DESC LIMIT 40').all(u.id),
-      transfers: db.prepare("SELECT delta,created FROM ledger WHERE user_id=? AND kind='commission' ORDER BY id DESC LIMIT 20").all(u.id),
+      code: u.uid, stored: u.commission, earned: earnedBet + earnedLegacy, shareUrl: c.share_url, minDeposit: c.ref_min_dep,
+      rates: { l1: c.ref_l1_bp / 100, l2: c.ref_l2_bp / 100 },
+      gate: { mobile: ex.mobile ? ex.mobile.slice(0, 4) + '•••••' + ex.mobile.slice(-3) : '', hasMobile: !!ex.mobile, verified: ex.mobile_verified > 0, joined: ex.ref_joined > 0 },
+      today: { commission: todayRow.com, bet: todayRow.bet },
+      members: members.map(m => ({ uid: m.uid, name: m.name, phone: mob(m), joined: m.created, valid: m.dep_total >= c.ref_min_dep, deposited: m.dep_total, active: !!(m.last && m.last >= now - 7 * 86400000), last: m.last || m.created })),
+      agents: agents.map(a => ({ uid: a.uid, phone: mob(a), total: a.total, today: a.today, recharge: a.recharge, rechargeToday: a.rechargeToday })),
+      total: members.length, valid: members.filter(m => m.dep_total >= c.ref_min_dep).length, activeNow: members.filter(m => m.last && m.last >= t0).length,
+      hours: db.prepare('SELECT bucket,bet_sum bet,bettors,commission,com2 FROM ref_hourly WHERE user_id=? ORDER BY bucket DESC LIMIT 72').all(u.id),
+      days, ranking: rank, myToday: todayRow.com,
       limits: limitsOf(u.id, c), accounts: accounts(u.id), hasTx: !!u.has_tx,
+      block: app.locals.wdBlock ? app.locals.wdBlock(u.id, true) : '',
+      seller: (() => { try { return !!db.prepare('SELECT 1 FROM sellers WHERE user_id=?').get(u.id); } catch { return false; } })(),
       requests: db.prepare("SELECT * FROM payment_requests WHERE user_id=? AND source='commission' ORDER BY id DESC LIMIT 40").all(u.id).map(pub)
     });
   });
@@ -292,10 +311,10 @@ CREATE TABLE IF NOT EXISTS ref_bettors(user_id INTEGER NOT NULL,bucket INTEGER N
   /* ---------- administrator ---------- */
   app.get('/api/admin/requests', auth, admin, (req, res) => {
     const st = req.query.status === 'all' ? null : 'pending';
-    const rows = db.prepare(`SELECT p.*,u.uid,u.name,u.phone,u.balance,u.wager_target,u.id uid_row FROM payment_requests p JOIN users u ON u.id=p.user_id ${st ? "WHERE p.status='pending'" : ''} ORDER BY p.id DESC LIMIT 150`).all();
+    const rows = db.prepare(`SELECT p.*,u.uid,u.name,u.phone,u.balance,u.wager_target,u.wd_frozen,u.cwd_frozen,u.id uid_row FROM payment_requests p JOIN users u ON u.id=p.user_id ${st ? "WHERE p.status='pending'" : ''} ORDER BY p.id DESC LIMIT 150`).all();
     res.json({
       pending: db.prepare("SELECT COUNT(*) n FROM payment_requests WHERE status='pending'").get().n,
-      requests: rows.map(r => { let acc = null; try { acc = r.account ? JSON.parse(r.account) : null; } catch { } return { ...pub(r), uid: r.uid, name: r.name, phone: r.phone, balance: r.balance, actor: r.actor, account: acc, wagerLeft: Math.max(0, r.wager_target - wageredTotal(db, r.uid_row)) }; })
+      requests: rows.map(r => { let acc = null; try { acc = r.account ? JSON.parse(r.account) : null; } catch { } return { ...pub(r), uid: r.uid, name: r.name, phone: r.phone, balance: r.balance, actor: r.actor, holdReason: r.hold_reason || '', heldAt: r.held_at || 0, frozen: !!(r.source === 'commission' ? r.cwd_frozen : r.wd_frozen), account: acc, wagerLeft: Math.max(0, r.wager_target - wageredTotal(db, r.uid_row)) }; })
     });
   });
 
@@ -303,6 +322,8 @@ CREATE TABLE IF NOT EXISTS ref_bettors(user_id INTEGER NOT NULL,bucket INTEGER N
     const r = db.prepare('SELECT * FROM payment_requests WHERE id=?').get(req.body.id);
     if (!r) fail('Request not found.', 404); if (r.status !== 'pending') fail('This request was already ' + r.status + '.', 409);
     const approve = req.body.decision === 'approve'; if (!approve && req.body.decision !== 'reject') fail('Choose approve or reject.');
+    if (req.user.role === 'staff') app.locals.staff.checkResolve(req, r, approve);
+    if (approve && r.held) fail('This request is on hold. Release the hold first, then approve it.', 409);
     const note = String(req.body.note || '').trim(); if (note.length > 200 || (!approve && note.length < 5)) fail('A rejection needs a reason of 5–200 characters.');
     db.prepare('UPDATE payment_requests SET status=?,note=?,resolved=?,actor=? WHERE id=?').run(approve ? 'approved' : 'rejected', note, Date.now(), req.user.id, r.id);
     let reward = 0;
@@ -310,12 +331,7 @@ CREATE TABLE IF NOT EXISTS ref_bettors(user_id INTEGER NOT NULL,bucket INTEGER N
       const c = config(); ledger(r.user_id, r.amount, 'deposit', null, req.user.id, 'Deposit #' + r.id + (note ? ' · ' + note : ''));
       module.exports.addWager(db, r.user_id, r.amount);
       db.prepare('UPDATE users SET dep_total=dep_total+?,can_play=1 WHERE id=?').run(r.amount, r.user_id);
-      const u = db.prepare('SELECT referrer FROM users WHERE id=?').get(r.user_id);
-      if (u.referrer && c.ref_percent > 0 && r.amount >= c.ref_min_dep) {
-        reward = Math.max(1, Math.floor(r.amount * c.ref_percent / 100));
-        db.prepare('INSERT INTO commissions(user_id,from_user,amount,deposit_amount,request_id,created) VALUES(?,?,?,?,?,?)').run(u.referrer, r.user_id, reward, r.amount, r.id, Date.now());
-        db.prepare('UPDATE users SET commission=commission+? WHERE id=?').run(reward, u.referrer);
-      }
+      /* v45: no commission on deposits any more; only bet commission is paid (see ledger.betHook) */
     }
     if (r.kind === 'withdraw' && !approve) refund(r, req.user.id, 'Rejected request #' + r.id);
     audit(req.user.id, r.user_id, (r.kind === 'deposit' ? 'deposit_' : 'withdraw_') + (approve ? 'approved' : 'rejected'), JSON.stringify({ id: r.id, amount: r.amount, note, reward }));
@@ -348,7 +364,7 @@ CREATE TABLE IF NOT EXISTS ref_bettors(user_id INTEGER NOT NULL,bucket INTEGER N
   });
   app.post('/api/admin/referral-settings', auth, admin, mutation('refsettings', req => {
     const b = req.body || {}, out = {};
-    const lim = { wd_daily: [1, 50], cwd_min: [1, 1000000], cwd_max: [1, 1000000], cwd_daily: [1, 50], ref_bet_bp: [0, 1000], promo_on: [0, 1], promo_wager: [0, 50] };
+    const lim = { wd_daily: [1, 50], cwd_min: [1, 1000000], cwd_max: [1, 1000000], cwd_daily: [1, 50], ref_l1_bp: [0, 500], ref_l2_bp: [0, 500], promo_on: [0, 1], promo_wager: [0, 50] };
     for (const k of NUM2) { const v = b[k]; if (!Number.isInteger(v) || v < lim[k][0] || v > lim[k][1]) fail(k + ' must be a whole number between ' + lim[k][0] + ' and ' + lim[k][1] + '.'); out[k] = String(v); }
     if (Number(out.cwd_min) > Number(out.cwd_max)) fail('The minimum commission withdrawal cannot be above the maximum.');
     const up = db.prepare('INSERT INTO settings VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value');
@@ -358,9 +374,9 @@ CREATE TABLE IF NOT EXISTS ref_bettors(user_id INTEGER NOT NULL,bucket INTEGER N
   }));
 
   app.get('/api/admin/agents', auth, admin, (req, res) => {
-    const rows = db.prepare(`SELECT a.uid,a.name,a.phone,a.commission stored,COUNT(DISTINCT m.id) members,COUNT(DISTINCT c.from_user) valid,COALESCE(SUM(c.amount),0) earned,(SELECT COALESCE(SUM(commission),0) FROM ref_hourly WHERE user_id=a.id) betEarned
-      FROM users a JOIN users m ON m.referrer=a.id LEFT JOIN commissions c ON c.from_user=m.id GROUP BY a.id ORDER BY members DESC LIMIT 200`).all();
-    res.json({ agents: rows });
+    const rows = db.prepare(`SELECT a.uid,a.name,a.phone,a.commission stored,COUNT(DISTINCT m.id) members,COUNT(DISTINCT CASE WHEN m.dep_total>=? THEN m.id END) valid,COALESCE(SUM(c.amount),0) earned,(SELECT COALESCE(SUM(commission),0) FROM ref_hourly WHERE user_id=a.id) betEarned
+      FROM users a JOIN users m ON m.referrer=a.id LEFT JOIN commissions c ON c.from_user=m.id GROUP BY a.id ORDER BY members DESC LIMIT 200`).all(config().ref_min_dep);
+    res.json({ agents: rows.map(r => ({ ...r, earned: r.earned + r.betEarned })) });
   });
   app.get('/api/admin/agent/:uid', auth, admin, (req, res) => {
     const a = db.prepare("SELECT id,uid,name FROM users WHERE uid=? AND role='player'").get(Number(req.params.uid));

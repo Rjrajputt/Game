@@ -132,7 +132,7 @@ CREATE TABLE IF NOT EXISTS support_files(id TEXT PRIMARY KEY,user_id INTEGER NOT
     const after = Math.max(0, Number(req.query.after) || 0);
     const msgs = db.prepare('SELECT * FROM support_messages WHERE thread_id=? AND id>? ORDER BY id LIMIT 300').all(t.id, after);
     if (t.admin_unread) db.prepare('UPDATE support_threads SET admin_unread=0 WHERE id=?').run(t.id);
-    res.json({ thread: { id: t.id, category: t.category, label: CAT[t.category]?.label, status: t.status, needsId: !!CAT[t.category]?.needsId }, messages: msgs.map(msgOut), user: userCard(t.user_id) });
+    res.json({ thread: { id: t.id, category: t.category, label: CAT[t.category]?.label, status: t.status, needsId: !!CAT[t.category]?.needsId }, messages: msgs.map(msgOut), user: (c => { if (c && req.user.role === 'staff' && c.cnic) c.cnic = String(c.cnic).replace(/\d(?=\d{4})/g, '•'); return c; })(userCard(t.user_id)) });
   });
   app.post('/api/admin/support/reply', auth, admin, mutation('sreply', req => {
     const t = db.prepare('SELECT * FROM support_threads WHERE id=?').get(req.body.threadId); if (!t) fail('Conversation not found.', 404);
