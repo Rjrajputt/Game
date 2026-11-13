@@ -83,36 +83,26 @@ PAGES.wallet=async sc=>{
   const acc=W.accounts;if(!acc.find(a=>a.id===sel.acc))sel.acc=acc[0]?.id||0;
   const pending=W.requests.filter(r=>r.status==='pending');
   let pane='';
-  if(tab==='deposit')pane=`<div class="cwd"><section class="cwd-card wl-dep"><div class="cwd-g">${GFX.bag}</div><small>Add chips to your wallet</small><b>1 VC = Rs 1</b><p>${fmt(c.dep_min)} – ${fmt(c.dep_max)} VC per deposit</p>
-    <form id="dep-form" novalidate><div class="wl-chips">${[500,1000,2000,5000,10000].filter(v=>v>=c.dep_min&&v<=c.dep_max).map(v=>`<button type="button" class="wl-chip" data-amt="${v}">${short(v)}</button>`).join('')}</div>
-    <input id="dep-amt" inputmode="numeric" autocomplete="off" maxlength="9" placeholder="Amount ${fmt(c.dep_min)} – ${fmt(c.dep_max)}">
-    <input id="dep-ref" maxlength="120" autocomplete="off" placeholder="Transaction ID or sender number">
-    <div class="form-error" id="dep-err" role="alert"></div><button class="cwd-go" id="dep-go" type="submit">SUBMIT DEPOSIT</button></form>
-    ${c.pay_info?`<p class="wl-how">${esc(c.pay_info)}</p>`:''}</section></div>`;
+  if(tab==='deposit'){
+    const prices=[500,1000,2000,5000,10000,20000].filter(v=>v>=c.dep_min&&v<=c.dep_max);
+    pane=`<div class="dp"><h3 class="dp-h">CHIPS PRICES</h3><div class="dp-grid">${prices.map((v,i)=>`<div class="dp-tile t${Math.min(i,5)}"><div class="dp-g">${GFX.chips(i+1)}</div><b>Rs ${fmt(v)}</b><small>${fmt(v)} VC</small></div>`).join('')}</div>
+    <button type="button" class="dp-seller" id="sl-open"><span class="dp-si">${GFX.shop}</span><span class="dp-st"><b>Official Chips Seller</b><small>Choose a seller and recharge</small></span><em>›</em></button><div id="sl-slot"></div></div>`;
+  }
   else{
     const needTx=!W.hasTx,acct=acc.find(a=>a.id===sel.acc),L=W.limits.wd,left=L.daily-L.used;
-    pane=`<div class="cwd"><section class="cwd-card"><div class="cwd-g">${GFX.bag}</div><small>Game balance</small><b>Rs${fmt(W.balance)}</b><p>${left>0?`${L.used}/${L.daily} withdrawals today`:'Daily limit reached. Try again tomorrow.'}</p>
+    pane=`<div class="cwd cwd-fit"><section class="cwd-card"><div class="cwd-g">${GFX.bag}</div><small>Game balance</small><b>Rs${fmt(W.balance)}</b><p>${W.wager.left>0?`Play ${fmt(W.wager.left)} VC more to unlock withdrawals`:left>0?`${L.used}/${L.daily} withdrawals today`:'Daily limit reached. Try again tomorrow.'}</p>
     <div class="amt-grid">${c.wd_options.map(v=>`<button type="button" class="amt ${v===sel.amt?'on':''}" data-wamt="${v}" ${v>W.balance?'disabled':''}>${fmt(v)}</button>`).join('')}</div>
     ${needTx?`<button type="button" class="cwd-go ghostgo" id="wd-settx">SET TRANSACTION PASSWORD</button>`
     :`<form id="wd-form" novalidate><input id="wd-tx" type="password" autocomplete="off" maxlength="32" placeholder="Transaction password">
     <div class="form-error" id="wd-err" role="alert"></div><button class="cwd-go" id="wd-go" type="submit" ${sel.amt&&sel.acc&&left>0?'':'disabled'}>${sel.amt?`WITHDRAW ${fmt(sel.amt)} VC`:'SELECT AN AMOUNT'}</button></form>`}</section>
-    <div class="cwd-m"><h4>Withdraw Method</h4><button type="button" class="cwd-row" id="wd-pick">${acct?`<i>▤</i><span><b>${esc(METHOD[acct.method])}${acct.bank?' · '+esc(acct.bank):''}</b><small>${esc(acct.title)} · ${esc(acct.number)}</small>${holdLeft(acct)}</span><em>›</em>`:'<i>＋</i><span><b>Link an account</b><small>Easypaisa, JazzCash or bank</small></span><em>›</em>'}</button></div>
-    ${W.wager.left>0?`<div class="wl-wg">${wagerBox(W.wager)}</div>`:''}
-    ${W.free?`<p class="wl-how">Refer &amp; Earn commission is withdrawn from its own Withdraw button.</p>`:''}</div>`;
+    <div class="cwd-m"><h4>Withdraw Method</h4><button type="button" class="cwd-row" id="wd-pick">${acct?`<i>▤</i><span><b>${esc(METHOD[acct.method])}${acct.bank?' · '+esc(acct.bank):''}</b><small>${esc(acct.title)} · ${esc(acct.number)}</small>${holdLeft(acct)}</span><em>›</em>`:'<i>＋</i><span><b>Link an account</b><small>Easypaisa, JazzCash or bank</small></span><em>›</em>'}</button></div></div>`;
   }
-  paint(sc,frame('Wallet',`BALANCE ${fmt(W.balance)} VC`,`<div class="wl-tabs"><button data-tab="deposit" class="${tab==='deposit'?'on':''}">Deposit</button><button data-tab="withdraw" class="${tab==='withdraw'?'on':''}">Withdraw${pending.some(r=>r.kind==='withdraw')?' <i>•</i>':''}</button></div>${pane}
-    <section class="ac-card wl-recent"><h3>RECENT REQUESTS</h3>${W.requests.length?W.requests.slice(0,4).map(reqRow).join(''):'<p class="muted">No requests yet.</p>'}<button class="btn-outline mini" id="wl-more">ALL RECORDS ›</button></section>`,{right:'<button class="rf2-wd ghost" id="wl-rec">records</button>'}));
+  paint(sc,frame('Wallet',`BALANCE ${fmt(W.balance)} VC`,`<div class="wl-tabs"><button data-tab="deposit" class="${tab==='deposit'?'on':''}">Deposit</button><button data-tab="withdraw" class="${tab==='withdraw'?'on':''}">Withdraw${pending.some(r=>r.kind==='withdraw'&&r.source!=='commission')?' <i>•</i>':''}</button></div>${pane}`,{right:tab==='withdraw'?'<button class="rf2-wd ghost" id="wl-rec">records</button>':''}));
   wireWallet();
 };
 function wireWallet(){
   $$('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;sel.amt=0;render()});
-  $('#wl-more').onclick=()=>go('records','cash');if($('#wl-rec'))$('#wl-rec').onclick=()=>go('records','cash');
-  $$('[data-cancel]').forEach(b=>b.onclick=async()=>{b.disabled=true;try{const d=await api('/api/wallet/cancel',{id:+b.dataset.cancel},crypto.randomUUID());setBalance(d.balance);toast('Request cancelled');render()}catch(e){toast(e.message);b.disabled=false}});
-  $$('[data-amt]').forEach(b=>b.onclick=()=>{$('#dep-amt').value=b.dataset.amt;sfx.click()});
-  if($('#dep-form'))$('#dep-form').onsubmit=async e=>{e.preventDefault();const err=$('#dep-err');err.textContent='';const amount=Number(String($('#dep-amt').value).replace(/,/g,''));
-    if(!Number.isInteger(amount)||amount<=0){err.textContent='Enter a whole number of VC.';return}
-    const b=$('#dep-go');b.disabled=true;
-    try{await api('/api/wallet/deposit',{amount,reference:$('#dep-ref').value.trim()},crypto.randomUUID());toast('Deposit request sent. The administrator will check it.');render()}catch(x){err.textContent=x.message;b.disabled=false}};
+  if($('#wl-rec'))$('#wl-rec').onclick=()=>go('records','withdraw');if($('#sl-open'))$('#sl-open').onclick=()=>go('sellers');
   if($('#wd-pick'))$('#wd-pick').onclick=()=>{const accs=W.accounts;if(!accs.length){go('bank');return}acctSheet(accs,id=>{sel.acc=id;render()},()=>go('bank'))};
   $$('[data-wamt]').forEach(b=>b.onclick=()=>{sel.amt=+b.dataset.wamt;sfx.click();$$('[data-wamt]').forEach(x=>x.classList.toggle('on',x===b));const g=$('#wd-go');if(g){g.disabled=!sel.acc;g.textContent='WITHDRAW '+fmt(sel.amt)+' VC'}});
   if($('#wd-settx'))$('#wd-settx').onclick=()=>go('security');
@@ -198,6 +188,14 @@ const GFX={
  get bag(){return `<svg viewBox="0 0 90 90" class="gfx-svg" aria-hidden="true">${this.defs}<ellipse cx="45" cy="84" rx="30" ry="5" fill="rgba(0,0,0,.2)"/><path d="M31 30Q8 50 14 70Q19 83 45 83Q71 83 76 70Q82 50 59 30Z" fill="url(#gbg)" stroke="#9a5606" stroke-width="2"/><path d="M33 30L27 12Q45 22 63 12L57 30Z" fill="#e8a02a" stroke="#9a5606" stroke-width="2"/><rect x="33" y="28" width="24" height="6" rx="3" fill="#7a4a00"/><text x="45" y="64" text-anchor="middle" font-family="Georgia,serif" font-weight="900" font-size="26" fill="#6b3a00">Rs</text><path d="M72 10l2 4.6 4.6 2-4.6 2-2 4.6-2-4.6-4.6-2 4.6-2z" fill="#fff6c8"/></svg>`},
  get shop(){return `<svg viewBox="0 0 90 80" class="gfx-svg" aria-hidden="true">${this.defs}<ellipse cx="45" cy="75" rx="38" ry="5" fill="rgba(0,0,0,.22)"/><rect x="12" y="34" width="66" height="40" rx="3" fill="#fff3d6" stroke="#9a5606" stroke-width="2"/><path d="M8 34L16 14H74L82 34Z" fill="#fff" stroke="#9a5606" stroke-width="2"/>${[0,1,2,3,4].map(i=>`<path d="M${8+i*14.8} 34L${16+i*11.6} 14H${27.6+i*11.6}L${22.8+i*14.8} 34Z" fill="${i%2?'#fff':'#e5304f'}"/>`).join('')}<rect x="20" y="44" width="22" height="16" rx="2" fill="#8fd3ff" stroke="#9a5606" stroke-width="1.5"/><rect x="50" y="44" width="20" height="30" rx="2" fill="#b4721a" stroke="#6b3a00" stroke-width="1.5"/><circle cx="54" cy="60" r="1.6" fill="#ffd36b"/><circle cx="31" cy="52" r="6" fill="url(#gcn)" stroke="#a85f08"/></svg>`}
 };
+GFX.chips=n=>{const cfg={1:[[45,62,1,24]],2:[[45,62,2,24]],3:[[45,62,3,24]],4:[[30,64,3,20],[62,64,2,18]],5:[[30,64,4,20],[62,64,3,18]],6:[[24,66,4,17],[48,62,5,19],[72,66,3,15]]}[Math.min(6,Math.max(1,n))];
+  return `<svg viewBox="0 0 90 80" class="gfx-svg" aria-hidden="true">${GFX.defs}<ellipse cx="45" cy="74" rx="40" ry="5" fill="rgba(0,0,0,.28)"/>${cfg.map(([x,y,k,r])=>stack_(x,y,k,r)).join('')}${n>=3?'<path d="M76 8l2.4 5.4 5.4 2.4-5.4 2.4L76 24l-2.4-5.8-5.4-2.4 5.4-2.4z" fill="#fff6c8"/>':''}</svg>`};
+Object.defineProperties(GFX,{
+ trophy:{get(){return `<svg viewBox="0 0 90 80" class="gfx-svg" aria-hidden="true">${this.defs}<ellipse cx="45" cy="74" rx="26" ry="4" fill="rgba(0,0,0,.28)"/><path d="M26 10h38v22q0 20-19 22Q26 52 26 32z" fill="url(#gbg)" stroke="#9a5606" stroke-width="2"/><path d="M26 16H12q0 20 16 22M64 16h14q0 20-16 22" fill="none" stroke="#c4790f" stroke-width="4" stroke-linecap="round"/><rect x="40" y="52" width="10" height="10" fill="#e8a02a" stroke="#9a5606" stroke-width="1.6"/><rect x="28" y="62" width="34" height="9" rx="3" fill="#7a4a00" stroke="#4a2c00" stroke-width="1.5"/><path d="M45 18l4 8 9 1-6.6 6 1.8 9-8.2-4.4-8.2 4.4 1.8-9-6.6-6 9-1z" fill="#fff3b8"/></svg>`}},
+ people:{get(){return `<svg viewBox="0 0 90 80" class="gfx-svg" aria-hidden="true"><defs><linearGradient id="gpa" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5aa8ff"/><stop offset="1" stop-color="#1f5fe0"/></linearGradient><linearGradient id="gpb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d27bff"/><stop offset="1" stop-color="#8a2fd8"/></linearGradient></defs><ellipse cx="45" cy="74" rx="38" ry="4" fill="rgba(0,0,0,.28)"/><circle cx="24" cy="30" r="10" fill="#ffd9a8"/><path d="M6 68q0-24 18-24t18 24z" fill="url(#gpa)"/><circle cx="66" cy="30" r="10" fill="#ffd9a8"/><path d="M48 68q0-24 18-24t18 24z" fill="url(#gpb)"/><circle cx="45" cy="24" r="12" fill="#ffe3bd" stroke="#e0a53a" stroke-width="2"/><path d="M25 70q0-28 20-28t20 28z" fill="url(#gbg)" stroke="#9a5606" stroke-width="2"/>${this.defs}<path d="M45 4l2 4.4 4.4 2-4.4 2-2 4.4-2-4.4-4.4-2 4.4-2z" fill="#fff6c8"/></svg>`}},
+ mega:{get(){return `<svg viewBox="0 0 90 80" class="gfx-svg" aria-hidden="true">${this.defs}<ellipse cx="45" cy="74" rx="34" ry="4" fill="rgba(0,0,0,.28)"/><path d="M18 34l42-20v50L18 48z" fill="url(#gbg)" stroke="#9a5606" stroke-width="2.4" stroke-linejoin="round"/><rect x="8" y="32" width="14" height="18" rx="4" fill="#e8a02a" stroke="#9a5606" stroke-width="2"/><path d="M22 50l6 16h10l-4-14" fill="#c4790f" stroke="#9a5606" stroke-width="2" stroke-linejoin="round"/><path d="M68 28q8 12 0 24M75 20q14 20 0 40" fill="none" stroke="#fff6c8" stroke-width="3" stroke-linecap="round"/></svg>`}},
+ chat:{get(){return `<svg viewBox="0 0 90 80" class="gfx-svg" aria-hidden="true">${this.defs}<ellipse cx="45" cy="74" rx="30" ry="4" fill="rgba(0,0,0,.28)"/><rect x="22" y="6" width="46" height="66" rx="9" fill="#1e1440" stroke="#ffd36b" stroke-width="3"/><rect x="27" y="14" width="36" height="46" rx="4" fill="#2f1e6a"/><rect x="31" y="20" width="24" height="9" rx="4.5" fill="#25d366"/><rect x="35" y="33" width="24" height="9" rx="4.5" fill="#ffd36b"/><rect x="31" y="46" width="18" height="9" rx="4.5" fill="#25d366"/><circle cx="45" cy="66" r="3" fill="#ffd36b"/></svg>`}}
+});
 const RF_TABS=RF_ALL;
 const hourLabel=b=>{const d=new Date(b);return d.toLocaleDateString(undefined,{day:'2-digit',month:'short'})+' '+String(d.getHours()).padStart(2,'0')+':00'};
 const money=n=>'Rs '+fmt(Math.round(n));
@@ -213,7 +211,8 @@ window.openExternal=(url,fallbackText)=>{
   const w=window.open(url,'_blank','noopener');return !!w;
 };
 const shareBar=A=>`<div class="rf2-share"><button class="sb wa" data-sh="wa" aria-label="WhatsApp">WhatsApp</button><button class="sb fb" data-sh="fb" aria-label="Facebook">Facebook</button><button class="sb tg" data-sh="tg" aria-label="Telegram">Telegram</button><button class="sb more" data-sh="more" aria-label="More">•••</button></div>`;
-const rfWallet=A=>`<div class="rf2-wallet"><div class="rw-g">${GFX.coins}</div><div class="rw-t"><small>COMMISSION COLLECTED</small><b>${money(A.stored)}</b><em>${esc(me.name||'Player')} · ID ${A.code}</em><span>Earned so far ${money(A.earned)}</span></div></div>`;
+const rfWallet=A=>`<div class="rf2-white"><div class="rw-g">${GFX.coins}</div><div class="rw-t"><small>COMMISSION IN YOUR ACCOUNT</small><b>${money(A.stored)}</b><span>Earned so far ${money(A.earned)} · ID ${A.code}</span></div></div>`;
+const rfBan=(g,t,sub)=>`<div class="rf2-ban"><div class="bn-g">${g}</div><div class="bn-t"><b>${t}</b><small>${sub}</small></div></div>`;
 const rfUser=A=>`<div class="rf2-user"><span class="av">${initial()}</span><span><b>${esc(me.name||'Player')}</b><small>ID ${A.code}</small></span><span class="rf2-bal"><small>COMMISSION</small><b>${money(A.stored)}</b></span></div>`;
 function rfSlides(A){
   const l1=A.rates.l1,l2=A.rates.l2,ex=10000,e1=Math.floor(ex*l1/100),e2=Math.floor(ex*l2/100);
@@ -225,8 +224,8 @@ function rfSlides(A){
   <text x="470" y="206" font-size="15" font-weight="700" fill="#f1d9ff">Level 2</text><text x="470" y="226" font-size="15" font-weight="700" fill="#f1d9ff">${pct(l2)}</text></g></svg>`;
   return [
    `<div class="rf2-slide"><div class="rf2-tut"><b>Agent tutorial</b>${svg}<p>Example: a Level 1 player bets ${fmt(ex)} VC → you earn <b>${fmt(e1)} VC</b>. A Level 2 player bets ${fmt(ex)} VC → you earn <b>${fmt(e2)} VC</b>.</p></div></div>`,
-   `<div class="rf2-slide rf2-text"><h4>How it works</h4><p>① Share your link or ID <b>${A.code}</b>.</p><p>② A friend signs up and deposits ${fmt(A.minDeposit)}+ VC (a “valid” member).</p><p>③ Every time that friend bets, you earn <b>${pct(l1)}</b> of the bet, and <b>${pct(l2)}</b> when a friend of your friend bets. It is added to your commission balance within the hour.</p><p>④ Withdraw from <b>${fmt(A.limits.cwd.min)}</b> to <b>${fmt(A.limits.cwd.max)}</b> VC per request, up to ${A.limits.cwd.daily} requests a day. No wager needed.</p></div>`,
-   `<div class="rf2-slide rf2-text"><h4>Fair use</h4><p>Only bets by friends who really deposited count. There is no commission on deposits.</p><p>Self-invites, duplicate accounts and farming are not allowed. We check before paying and can remove commission that was earned unfairly.</p><p>Invite honestly: no fake earnings claims. 18+ only, play responsibly.</p></div>`
+   `<div class="rf2-slide rf2-text pic"><div class="sl-pic">${GFX.people}</div><div class="sl-tx"><h4>How it works</h4><p>① Share your link or ID <b>${A.code}</b>.</p><p>② A friend signs up and deposits ${fmt(A.minDeposit)}+ VC (a “valid” member).</p><p>③ Every time that friend bets, you earn <b>${pct(l1)}</b> of the bet, and <b>${pct(l2)}</b> when a friend of your friend bets. It is added to your commission balance within the hour.</p><p>④ Withdraw from <b>${fmt(A.limits.cwd.min)}</b> to <b>${fmt(A.limits.cwd.max)}</b> VC per request, up to ${A.limits.cwd.daily} requests a day. No wager needed.</p></div></div>`,
+   `<div class="rf2-slide rf2-text pic"><div class="sl-pic">${GFX.trophy}</div><div class="sl-tx"><h4>Fair use</h4><p>Only bets by friends who really deposited count. There is no commission on deposits.</p><p>Self-invites, duplicate accounts and farming are not allowed. We check before paying and can remove commission that was earned unfairly.</p><p>Invite honestly: no fake earnings claims. 18+ only, play responsibly.</p></div></div>`
   ];
 }
 function rfHow(A){const sl=rfSlides(A);rfSlide=Math.min(rfSlide,sl.length-1);
@@ -237,18 +236,18 @@ function rfCommission(A){
   let tbl;
   if(rfSub==='bet')tbl=`<div class="rf2-tbl"><div class="tr th"><span>Time</span><span>Bet Amount</span><span>Active Bettors</span><span>Bet Commission</span></div><div class="tb">${A.hours.length?A.hours.map(h=>`<div class="tr"><span>${hourLabel(h.bucket)}</span><span>${money(h.bet)}</span><span>${h.bettors}</span><span class="gold">${money(h.commission)}</span></div>`).join(''):'<p class="rf2-empty">No bets from your team yet. Commission is counted hourly.</p>'}</div></div>`;
   else tbl=`<div class="rf2-tbl"><div class="tr th"><span>Date</span><span>Team Bets</span><span>Level 1</span><span>Level 2</span></div><div class="tb">${A.days.length?A.days.map(d=>`<div class="tr"><span>${d.date}</span><span>${money(d.bet)}</span><span class="gold">${money(d.com-d.com2)}</span><span class="gold">${money(d.com2)}</span></div>`).join(''):'<p class="rf2-empty">Nothing earned in the last 30 days.</p>'}</div></div>`;
-  return `<div class="rf2-kpi"><div><small>TODAY'S BET</small><b>${money(A.today.bet)}</b></div><div><small>TODAY EARNED</small><b class="gold">${money(A.today.commission)}</b></div><div><small>TOTAL EARNED</small><b>${money(A.earned)}</b></div></div>
+  return `${rfWallet(A)}<div class="rf2-kpi"><div><small>TODAY'S BET</small><b>${money(A.today.bet)}</b></div><div><small>TODAY EARNED</small><b class="gold">${money(A.today.commission)}</b></div><div><small>TOTAL EARNED</small><b>${money(A.earned)}</b></div></div>
   <div class="rf2-subs">${subs.map(([k,n,b])=>`<button data-rfsub="${k}" class="${k===rfSub?'on':''}">${n}${b?`<i>${b}</i>`:''}</button>`).join('')}</div>${tbl}${shareBar(A)}`}
-function rfRanking(A){return `<p class="rf2-lead">Climb the daily ranking: the agents with the most commission today.</p>
+function rfRanking(A){return `${rfBan(GFX.trophy,'Daily Ranking','Agents with the most commission today')}
   <div class="rf2-tbl"><div class="tr th"><span>Rank</span><span>Code</span><span>Today Commission</span><span>Invitations</span></div><div class="tb">${A.ranking.length?A.ranking.map(r=>`<div class="tr ${r.me?'me':''}"><span>${r.rank<=3?['🥇','🥈','🥉'][r.rank-1]:r.rank}</span><span>${r.code}${r.me?' (you)':''}</span><span class="gold">${money(r.amount)}</span><span>${r.invites}</span></div>`).join(''):'<p class="rf2-empty">No commission earned today yet. Be the first!</p>'}</div></div>`}
 function rfMembers(A){
   const q=rfQ.trim().toLowerCase(),F=x=>!q||String(x.uid).includes(q)||String(x.phone||'').toLowerCase().includes(q);
   const tabs=`<div class="rf2-mtabs"><button data-rfmem="players" class="${rfMem==='players'?'on':''}">Players</button><button data-rfmem="agents" class="${rfMem==='agents'?'on':''}">Agents</button><span class="sp"></span><button id="rf-q" class="rf2-sbtn" aria-label="Search">⌕</button></div>${rfOpenQ?`<input id="rf-qi" class="rf2-search" inputmode="search" placeholder="Search by ID or phone" value="${esc(rfQ)}">`:''}`;
   let tbl;
-  if(rfMem==='players'){const L=A.members.filter(F);tbl=`<div class="rf2-tbl"><div class="tr th c5"><span>Uid</span><span>Phone No</span><span>Status</span><span>Invitation Time</span><span>Last Online</span></div><div class="tb">${L.length?L.map(m=>`<div class="tr c5"><span>${m.uid}</span><span>${esc(m.phone)||'—'}</span><span class="${m.active?'ok':'off'}">${m.active?'Active':'Not Active'}${m.valid?' ✓':''}</span><span>${day(m.joined)}</span><span>${day(m.last)}</span></div>`).join(''):'<p class="rf2-empty">No players yet. Share your link to invite friends.</p>'}</div></div><p class="rf2-note">✓ = valid member (deposited ${fmt(A.minDeposit)}+ VC). Total ${A.total} · valid ${A.valid} · active today ${A.activeNow}.</p>`}
+  if(rfMem==='players'){const L=A.members.filter(F);tbl=`<div class="rf2-tbl"><div class="tr th c5"><span>Uid</span><span>Phone No</span><span>Status</span><span>Invitation Time</span><span>Last Online</span></div><div class="tb">${L.length?L.map(m=>`<div class="tr c5"><span>${m.uid}</span><span>${esc(m.phone)||'—'}</span><span class="${m.active?'ok':'off'}">${m.active?'Active':'Not Active'}${m.valid?' ✓':''}</span><span>${day(m.joined)}</span><span>${day(m.last)}</span></div>`).join(''):'<p class="rf2-empty">No players yet. Share your link to invite friends.</p>'}</div></div>`}
   else{const L=A.agents.filter(F);tbl=`<div class="rf2-tbl"><div class="tr th c6"><span>Phone No</span><span>Code</span><span>Today Players</span><span>Total Players</span><span>Today Recharge</span><span>Total Recharge</span></div><div class="tb">${L.length?L.map(m=>`<div class="tr c6"><span>${esc(m.phone)||'—'}</span><span>${m.uid}</span><span>${m.today}</span><span>${m.total}</span><span>${money(m.rechargeToday)}</span><span>${money(m.recharge)}</span></div>`).join(''):'<p class="rf2-empty">None of your players has invited friends yet. Those are your Level 2 players.</p>'}</div></div>`}
-  return tabs+tbl}
-function rfTemplates(A){const url=inviteUrl(A);return `<div class="rf2-tpl"><div class="rf2-phone"><div class="rf-card"><b>VELVET ROYALE</b><span>36 virtual-coin games</span><em>Invite code ${A.code}</em></div><p>${esc(tplText(A,rfTpl))}</p></div>
+  return rfBan(GFX.people,'My Team',`Total ${A.total} · valid ${A.valid} · active today ${A.activeNow}`)+tabs+tbl}
+function rfTemplates(A){const url=inviteUrl(A);return `${rfBan(GFX.mega,'Invite Messages','Copy one, then share it')}<div class="rf2-tpl"><div class="rf2-phone"><div class="rf-card"><b>VELVET ROYALE</b><span>36 virtual-coin games</span><em>Invite code ${A.code}</em></div><p>${esc(tplText(A,rfTpl))}</p></div>
   <div class="rf2-tplr"><div class="rf2-mtabs">${['Friendly','Detailed','Short'].map((n,i)=>`<button data-rftpl="${i}" class="${i===rfTpl?'on':''}">${n}</button>`).join('')}</div>
   <div class="rf2-link"><span>Link:</span><b id="ag-link">${esc(url)}</b><button id="rf-copy">Copy</button></div><button class="rf2-big" id="ag-copy">⧉ COPY MESSAGE</button>${shareBar(A)}
   <p class="rf2-note">Honest invitations only: no fake winnings or earnings claims. 18+ only.</p></div></div>`}
@@ -267,7 +266,7 @@ async function frameRefer(sc,A){
     return}
   const TABS=RF_TABS_FOR(A);if(!TABS.some(t=>t[0]===rfTab))rfTab='commission';
   const body={store:rfStore,commission:rfCommission,members:rfMembers,how:rfHow,ranking:rfRanking,templates:rfTemplates}[rfTab](A);
-  paint(sc,frame('Refer & Earn','',`<div class="rf2"><div class="rf2-main">${rfWallet(A)}${body}</div><nav class="rf2-rail" aria-label="Refer and earn sections">${TABS.map(([k,n,b])=>`<button data-rftab="${k}" class="${k===rfTab?'on':''}">${n}${b?`<i>${b}</i>`:''}</button>`).join('')}</nav></div>`,{right:'<button class="rf2-wd" id="rf-wd">Withdraw</button>'}));
+  paint(sc,frame('Refer & Earn','',`<div class="rf2"><div class="rf2-main">${body}</div><nav class="rf2-rail" aria-label="Refer and earn sections">${TABS.map(([k,n,b])=>`<button data-rftab="${k}" class="${k===rfTab?'on':''}">${n}${b?`<i>${b}</i>`:''}</button>`).join('')}</nav></div>`,{right:'<button class="rf2-wd" id="rf-wd">Withdraw</button>'}));
   const re=()=>keepFocusRender(()=>PAGES.agent($('#page-screen')));
   $('#rf-wd').onclick=()=>{sfx.click();go('cwd')};
   $$('[data-rftab]').forEach(b=>b.onclick=()=>{rfTab=b.dataset.rftab;sfx.click();render()});
@@ -300,13 +299,13 @@ PAGES.cwd=async sc=>{
   const L=A.limits.cwd,left=L.daily-L.used,accs=A.accounts;if(!accs.find(a=>a.id===rfAcc))rfAcc=accs[0]?.id||0;
   const acc=accs.find(a=>a.id===rfAcc),chips=[1000,2000,5000,10000].filter(v=>v>=L.min&&v<=L.max);
   const why=A.block||(!accs.length?'Link a payout account first.':left<=0?`Daily limit reached (${L.daily} per day). Try again tomorrow.`:A.stored<L.min?`You can withdraw once your commission reaches ${fmt(L.min)} VC. Now: ${fmt(A.stored)} VC.`:'');
-  paint(sc,frame('Withdraw Details','',`<div class="cwd"><div class="cwd-card"><div class="cwd-g">${GFX.bag}</div><small>Withdrawable Amount</small><b>Rs${A.stored.toLocaleString('en-US')}</b><p>${fmt(L.min)} – ${fmt(L.max)} per request · ${L.used}/${L.daily} requests today</p>
+  paint(sc,frame('Withdraw Details','',`<div class="cwd cwd-fit"><div class="cwd-card"><div class="cwd-g">${GFX.bag}</div><small>Withdrawable Amount</small><b>Rs${A.stored.toLocaleString('en-US')}</b><p>${fmt(L.min)} – ${fmt(L.max)} per request · ${L.used}/${L.daily} requests today</p>
     <div class="wl-chips">${chips.map(v=>`<button type="button" class="wl-chip ${v===rfAmt?'on':''}" data-rfamt="${v}" ${v>A.stored?'disabled':''}>${short(v)}</button>`).join('')}</div>
     <input id="rf-amt" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="Amount ${fmt(L.min)} – ${fmt(L.max)}" value="${rfAmt||''}">
     <div class="form-error" id="rf-err" role="alert"></div><button class="cwd-go" id="rf-go" ${why?'disabled':''}>WITHDRAW NOW</button>${why?`<p class="rf-why">${esc(why)}</p>`:''}</div>
     <div class="cwd-m"><h4>Withdraw Method</h4><button type="button" class="cwd-row" id="rf-pick">${acc?`<i>▤</i><span><b>${esc(METHOD[acc.method])}${acc.bank?' · '+esc(acc.bank):''}</b><small>${esc(acc.title)} · ${esc(acc.number)}</small></span><em>›</em>`:'<i>＋</i><span><b>Link an account</b><small>Easypaisa, JazzCash or bank</small></span><em>›</em>'}</button></div>
-    ${A.requests.length?`<h4 class="rf2-h">Recent withdrawals</h4><div class="rec2-list">${A.requests.slice(0,6).map(recCard).join('')}</div><button class="btn-outline wide" id="rf-rec">ALL RECORDS ›</button>`:''}</div>`,{right:'<button class="rf2-wd ghost" id="rf-rec2">records</button>'}));
-  $('#rf-rec2').onclick=()=>go('records','withdraw');if($('#rf-rec'))$('#rf-rec').onclick=()=>go('records','withdraw');
+</div>`,{right:'<button class="rf2-wd ghost" id="rf-rec2">records</button>'}));
+  $('#rf-rec2').onclick=()=>go('records','commission');
   $$('[data-cancel]').forEach(b=>b.onclick=async()=>{b.disabled=true;try{await api('/api/wallet/cancel',{id:+b.dataset.cancel},crypto.randomUUID());toast('Request cancelled. Commission returned.');render()}catch(e){toast(e.message);b.disabled=false}});
   $$('[data-rfamt]').forEach(b=>b.onclick=()=>{rfAmt=+b.dataset.rfamt;$('#rf-amt').value=rfAmt;$$('[data-rfamt]').forEach(x=>x.classList.toggle('on',x===b))});
   $('#rf-amt').oninput=e=>{rfAmt=Number(String(e.target.value).replace(/\D/g,''))||0;$$('[data-rfamt]').forEach(x=>x.classList.toggle('on',+x.dataset.rfamt===rfAmt))};
@@ -339,7 +338,7 @@ PAGES.board=async sc=>{
 };
 
 /* ---------- Records ---------- */
-const REC=[['cash','Cash'],['bets','Bets'],['pnl','Profit/Loss'],['deposit','Deposits'],['withdraw','Withdrawals'],['ledger','Transactions']];
+const REC=[['cash','Cash'],['bets','Bets'],['pnl','Profit/Loss'],['deposit','Deposits'],['withdraw','Withdrawals'],['commission','Commission'],['ledger','Transactions']];
 const KIND={deposit:'Deposit approved',withdraw_hold:'Withdrawal requested',withdraw_refund:'Withdrawal returned',commission:'Commission moved',admin_grant:'Added by administrator',bonus:'Bonus',signup:'Welcome bonus',bet:'Bet',win:'Win',round:'Round'};
 PAGES.records=async(sc,kind='bets')=>{
   const chips=`<div class="rec-chips">${REC.map(([k,n])=>`<button data-rec="${k}" class="${k===kind?'on':''}">${n}</button>`).join('')}</div>`;
@@ -348,8 +347,8 @@ PAGES.records=async(sc,kind='bets')=>{
   else if(kind==='ledger'){const d=await api('/api/records/ledger');body=ledRows(d.rows);more=d.more?{k:'ledger',before:d.rows.at(-1).id}:null}
   else if(kind==='pnl'){const d=await api('/api/records/pnl?tz='+(-new Date().getTimezoneOffset()));body=pnl(d)}
   else if(kind==='cash'){const d=await api('/api/records/cash');body=`<div class="cash-list">${window.cashRows(d.rows)}</div>`}
-  else{await loadWallet();const rows=W.requests.filter(r=>r.kind===kind);body=rows.length?`<div class="ac-card">${rows.map(reqRow).join('')}</div>`:'<div class="ac-card"><p class="muted">Nothing here yet.</p></div>'}
-  paint(sc,frame(REC.find(r=>r[0]===kind)[1]+' Record','',chips+`<div id="rec-body">${body}</div>${more?'<button class="btn-outline wide" id="rec-more" style="margin-top:12px">LOAD MORE</button>':''}`));
+  else{await loadWallet();const rows=kind==='commission'?W.requests.filter(r=>r.kind==='withdraw'&&r.source==='commission'):kind==='withdraw'?W.requests.filter(r=>r.kind==='withdraw'&&r.source!=='commission'):W.requests.filter(r=>r.kind===kind);body=rows.length?`<div class="ac-card">${rows.map(reqRow).join('')}</div>`:'<div class="ac-card"><p class="muted">Nothing here yet.</p></div>'}
+  paint(sc,frame((kind==='commission'?'Commission':kind==='withdraw'?'Withdraw':REC.find(r=>r[0]===kind)[1])+' Records','',chips+`<div id="rec-body">${body}</div>${more?'<button class="btn-outline wide" id="rec-more" style="margin-top:12px">LOAD MORE</button>':''}`));
   $$('[data-rec]').forEach(b=>b.onclick=()=>go('records',b.dataset.rec,true));
   $$('[data-cancel]').forEach(b=>b.onclick=async()=>{b.disabled=true;try{const d=await api('/api/wallet/cancel',{id:+b.dataset.cancel},crypto.randomUUID());setBalance(d.balance);toast('Request cancelled');render()}catch(e){toast(e.message);b.disabled=false}});
   if(more)$('#rec-more').onclick=async e=>{const btn=e.currentTarget;btn.disabled=true;try{

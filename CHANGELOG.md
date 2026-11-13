@@ -1,20 +1,19 @@
 # Changelog (recent)
 
+## v48
+- Wallet is vertical, one screen, no bottom bar: Deposit shows only chip prices (display only) and a small Official Chips Seller button; the amount / transaction-ID deposit form is gone from the app. Withdraw shows balance, amounts, transaction password and the Withdraw Method list.
+- Records: none on the Deposit page; Withdraw and Withdraw Details each have a "records" button with their own list (game withdrawals / commission withdrawals). The Records menu has separate Withdrawals and Commission tabs.
+- Refer & Earn: every tab fits the screen sideways, pictures on every tab, Withdraw button in the top-right corner, white "Commission in your account" box on the Commission tab only.
+- Bottom navigation (Home / Wallet / Refer / Check-in / Profile) is hidden on every page while the phone is upright.
+
 ## v47
-- Refer & Earn page is horizontal again (right-hand tab rail, one green Withdraw button in the top bar, commission box with coin graphic). Chips Store tab still only for sellers.
-- Withdraw Details (commission) and the Wallet (Deposit / Withdraw) are simple vertical pages: Official Chips Seller card, amount buttons, Withdraw Method sheet.
-- Admin: player drawer has "Delete Refer & Earn account" (owner only). It frees the verified phone number so a new account can be created on it; optional: detach invited players, clear stored commission. Logged in Activity.
-- WhatsApp messages shortened: seller chat message and invite templates.
+- Refer & Earn is horizontal again with a right-hand tab rail. Admin: owner can delete a player's Refer & Earn account (frees the verified number; optional: detach invited players, clear commission). Shorter WhatsApp and invite messages.
 
 ## v46b
-- Chips Store tab only for appointed sellers; Refer & Earn and Withdraw Details are portrait pages (native orientation bridge) with a commission "withdraw box" and drawn graphics; text centred.
-- Commission withdrawal no longer asks for the transaction password.
-- Owner WhatsApp setting (default 923219259050, converts 03xx numbers) shown as the Official seller; USDT purchases are checked by hand (no blockchain lookup).
-- Admin: needs-attention strip, "I want to…" quick links, player search, per-page help, folded rarely-used settings, who-did-what in Activity.
-- Android v18: `VelvetNative.openUrl` opens WhatsApp / Telegram / browser.
+- Chips Store tab only for appointed sellers; commission withdrawal without transaction password; owner WhatsApp as Official seller; manual USDT checking; admin needs-attention strip, search, help, activity log. Android v18: `VelvetNative.openUrl`.
 
 ## v46
-- Staff accounts and permissions, USDT TRC20 seller purchases, send chips by ID, Cash records, Official Chips Seller page, admin visual refresh, editable USDT address.
+- Staff accounts and permissions, USDT TRC20 seller purchases, send chips by ID, Cash records, Official Chips Seller page, admin visual refresh.
 
 ## v45
 - Phone OTP gate, Refer & Earn redesign, bet-only two-level commission, new withdrawal limits, admin hold / freeze / pause.

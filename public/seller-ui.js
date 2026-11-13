@@ -58,13 +58,13 @@ PAGES.seller=async sc=>{
 };
 
 /* ---- entry points ---- */
-const entry=(d,s)=>`<section class="cwd-card sl-entry"><div class="cwd-g">${GFX.shop}</div><small>Official Chips Seller</small><p>Buy chips with a bonus from approved sellers. They send them straight to your game ID.</p><button class="cwd-go gold" id="sl-open">CHOOSE A SELLER</button>${s?'<button class="cwd-go ghostgo" id="sl-console">MY SELLER CONSOLE</button>':''}</section>`;
 const baseWallet=PAGES.wallet;
 PAGES.wallet=async sc=>{
   await baseWallet(sc);
-  try{const sel=sc.querySelector('.wl-tabs');if(!sel||sc.querySelector('.sl-entry'))return;const on=sc.querySelector('.wl-tabs .on');if(!on||on.dataset.tab!=='deposit')return;
-    const s=await api('/api/seller');const h=document.createElement('div');h.innerHTML=`<div class="cwd cwd-top">${entry(null,s.seller)}</div>`;sel.after(h.firstElementChild);
-    $('#sl-open').onclick=()=>go('sellers');const c=$('#sl-console');if(c)c.onclick=()=>go('seller')}catch{}
+  try{const slot=sc.querySelector('#sl-slot');if(!slot)return;
+    const s=await api('/api/seller');if(!s.seller)return;
+    slot.innerHTML='<button type="button" class="dp-console" id="sl-console">MY SELLER CONSOLE ›</button>';
+    $('#sl-console').onclick=()=>go('seller')}catch{}
 };
 window.rfStoreBody=A=>`<div class="rf2-panel rf2-soft rf2-store" id="sl-store"><div class="sl-g">${GFX.shop}</div><h4>Chips Store</h4><p>Loading…</p></div>`;
 window.rfStoreWire=async(A,re)=>{
