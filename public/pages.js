@@ -118,28 +118,26 @@ function wireWallet(){
 let newMethod='easypaisa';
 const holdLeft=a=>{const h=(W.config.hold_hours||0)*3600000,left=a.created+h-Date.now();return h&&left>0?`<small class="bk-hold">⏳ Ready for withdrawals in ${left>3600000?Math.ceil(left/3600000)+' h':Math.ceil(left/60000)+' min'}</small>`:''};
 PAGES.bank=async sc=>{
-  await loadMe();await loadWallet();const acc=W.accounts,needTx=!W.hasTx;
+  await loadMe();await loadWallet();const acc=W.accounts;
   paint(sc,frame('Bank Accounts','EASYPAISA · JAZZCASH · BANK',`
   <section class="ac-card"><h3>LINKED ACCOUNTS (${acc.length}/3)</h3>
     ${acc.length?`<div class="acc-list">${acc.map(a=>`<div class="acc-card static"><i>${a.method==='bank'?'🏦':'📱'}</i><span><b>${METHOD[a.method]}${a.bank?' · '+esc(a.bank):''}</b><small>${esc(a.title)} · ${esc(a.number)}</small></span><button class="wl-cancel" data-del="${a.id}">REQUEST REMOVAL</button></div>`).join('')}</div>`:'<p class="muted">No account linked yet. Withdrawals are paid only to a linked account.</p>'}
     ${acc.length?'<p class="muted small">For your safety only Support can remove a linked account (ID check). Tap REQUEST REMOVAL.</p>':''}
   </section>
-  ${window.SAFE&&window.SAFE.configured&&!window.SAFE.verified?`<section class="ac-card"><h3>VERIFY YOUR EMAIL FIRST</h3><p class="muted">To link a payout account and withdraw, verify your email with a 6-digit code. It is free and takes a minute.</p><button class="btn-gold wide" id="bk-verify">VERIFY EMAIL</button></section>`:needTx?`<section class="ac-card"><h3>TRANSACTION PASSWORD NEEDED</h3><p class="muted">Set a transaction password to link accounts and to withdraw.</p><button class="btn-gold wide" id="bk-settx">SET TRANSACTION PASSWORD</button></section>`
-  :acc.length>=3?`<section class="ac-card"><p class="muted">You have linked the maximum of 3 accounts. Remove one to add another.</p></section>`
+  ${window.SAFE&&window.SAFE.configured&&!window.SAFE.verified?`<section class="ac-card"><h3>VERIFY YOUR EMAIL FIRST</h3><p class="muted">To link a payout account and withdraw, verify your email with a 6-digit code. It is free and takes a minute.</p><button class="btn-gold wide" id="bk-verify">VERIFY EMAIL</button></section>`:acc.length>=3?`<section class="ac-card"><p class="muted">You have linked the maximum of 3 accounts. Remove one to add another.</p></section>`
   :`<section class="ac-card"><h3>LINK A NEW ACCOUNT</h3>
     <div class="acc-methods">${Object.entries(METHOD).map(([k,v])=>`<button type="button" class="${k===newMethod?'on':''}" data-m="${k}"><i>${k==='bank'?'🏦':'📱'}</i>${v}</button>`).join('')}</div>
     <form id="ac-form" novalidate><label>ACCOUNT HOLDER NAME<input id="ac-title" maxlength="40" autocomplete="off" placeholder="Name on the account"></label>
     ${newMethod==='bank'?`<label>BANK NAME<input id="ac-bank" maxlength="40" autocomplete="off" placeholder="e.g. HBL, Meezan"></label><label>ACCOUNT NUMBER / IBAN<input id="ac-num" maxlength="40" autocomplete="off" placeholder="Account number or IBAN"></label>`
     :`<label>${METHOD[newMethod].toUpperCase()} MOBILE NUMBER<input id="ac-num" inputmode="tel" maxlength="16" autocomplete="off" placeholder="03001234567"></label>`}
     <label>ID CARD (CNIC) NUMBER · 13 DIGITS<input id="ac-cnic" inputmode="numeric" maxlength="15" autocomplete="off" placeholder="3520112345671"></label><p class="muted small" style="margin:4px 0 0">One ID card can be linked to one game account only. It is stored encrypted and only used to protect your money.</p>
-    <label>TRANSACTION PASSWORD<input id="ac-tx" type="password" autocomplete="off" maxlength="32"></label>
     <div class="form-error" id="ac-err" role="alert"></div><button class="btn-gold wide" id="ac-go" type="submit">LINK ACCOUNT</button></form></section>`}
   <p class="muted small center">Double-check the number. Money is sent only to the account you select when you withdraw.</p>`));
-  if($('#bk-settx'))$('#bk-settx').onclick=()=>go('security');if($('#bk-verify'))$('#bk-verify').onclick=()=>go('verify');
+  if($('#bk-verify'))$('#bk-verify').onclick=()=>go('verify');
   $$('[data-m]').forEach(b=>b.onclick=()=>{newMethod=b.dataset.m;render()});
   $$('[data-del]').forEach(b=>b.onclick=async()=>{sfx.click();b.disabled=true;try{const r=await api('/api/support/open',{category:'remove_account'},crypto.randomUUID());go('chat',r.id)}catch(e){toast(e.message);b.disabled=false}});
   if($('#ac-form'))$('#ac-form').onsubmit=async e=>{e.preventDefault();const err=$('#ac-err');err.textContent='';const b=$('#ac-go');b.disabled=true;
-    try{const body={method:newMethod,title:$('#ac-title').value.trim(),number:$('#ac-num').value,cnic:$('#ac-cnic').value,txpw:$('#ac-tx').value};if(newMethod==='bank')body.bank=$('#ac-bank').value.trim();
+    try{const body={method:newMethod,title:$('#ac-title').value.trim(),number:$('#ac-num').value,cnic:$('#ac-cnic').value};if(newMethod==='bank')body.bank=$('#ac-bank').value.trim();
       await api('/api/accounts/add',body,crypto.randomUUID());toast('Account linked');render()}catch(x){err.textContent=x.message;b.disabled=false}};
 };
 
@@ -297,24 +295,19 @@ PAGES.cwd=async sc=>{
   const [A]=await Promise.all([api('/api/agent'),loadWallet()]);
   if(!A.gate.joined){go('agent',undefined,true);return}
   const L=A.limits.cwd,left=L.daily-L.used,accs=A.accounts;if(!accs.find(a=>a.id===rfAcc))rfAcc=accs[0]?.id||0;
-  const acc=accs.find(a=>a.id===rfAcc),chips=[1000,2000,5000,10000].filter(v=>v>=L.min&&v<=L.max);
-  const why=A.block||(!accs.length?'Link a payout account first.':left<=0?`Daily limit reached (${L.daily} per day). Try again tomorrow.`:A.stored<L.min?`You can withdraw once your commission reaches ${fmt(L.min)} VC. Now: ${fmt(A.stored)} VC.`:'');
-  paint(sc,frame('Withdraw Details','',`<div class="cwd cwd-fit"><div class="cwd-card"><div class="cwd-g">${GFX.bag}</div><small>Withdrawable Amount</small><b>Rs${A.stored.toLocaleString('en-US')}</b><p>${fmt(L.min)} – ${fmt(L.max)} per request · ${L.used}/${L.daily} requests today</p>
-    <div class="wl-chips">${chips.map(v=>`<button type="button" class="wl-chip ${v===rfAmt?'on':''}" data-rfamt="${v}" ${v>A.stored?'disabled':''}>${short(v)}</button>`).join('')}</div>
-    <input id="rf-amt" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="Amount ${fmt(L.min)} – ${fmt(L.max)}" value="${rfAmt||''}">
-    <div class="form-error" id="rf-err" role="alert"></div><button class="cwd-go" id="rf-go" ${why?'disabled':''}>WITHDRAW NOW</button>${why?`<p class="rf-why">${esc(why)}</p>`:''}</div>
-    <div class="cwd-m"><h4>Withdraw Method</h4><button type="button" class="cwd-row" id="rf-pick">${acc?`<i>▤</i><span><b>${esc(METHOD[acc.method])}${acc.bank?' · '+esc(acc.bank):''}</b><small>${esc(acc.title)} · ${esc(acc.number)}</small></span><em>›</em>`:'<i>＋</i><span><b>Link an account</b><small>Easypaisa, JazzCash or bank</small></span><em>›</em>'}</button></div>
+  const acc=accs.find(a=>a.id===rfAcc),enough=A.stored>=L.min,canGo=enough&&!A.block&&left>0;
+  const hint=A.block||(!enough?`Reach Rs ${fmt(L.min)} to unlock withdrawals`:left<=0?`Daily limit reached (${L.daily} per day). Try again tomorrow.`:'');
+  if(enough&&(!rfAmt||rfAmt>A.stored||rfAmt<L.min||rfAmt>L.max))rfAmt=Math.min(A.stored,L.max);
+  paint(sc,frame('Withdraw Details','',`<div class="cwd cwd-fit"><div class="cwd-card cw2-card"><div class="cwd-g">${GFX.coins}</div><small>COMMISSION COLLECTED</small><b>Rs${A.stored.toLocaleString('en-US')}</b>
+    ${enough?`<p>You can withdraw Rs ${fmt(L.min)} – Rs ${fmt(L.max)} each time</p><input id="rf-amt" inputmode="numeric" maxlength="6" autocomplete="off" aria-label="Amount" placeholder="Amount ${fmt(L.min)} – ${fmt(L.max)}" value="${rfAmt||''}">`:''}
+    <div class="form-error" id="rf-err" role="alert"></div><button class="cwd-go ${canGo?'':'lock'}" id="rf-go" ${canGo?'':'disabled'}>${canGo?'WITHDRAW':'🔒 WITHDRAW'}</button>${hint?`<p class="rf-why">${esc(hint)}</p>`:''}</div>
+    <div class="cwd-m"><h4>Withdraw Method</h4><button type="button" class="cwd-row" id="rf-pick">${acc?`<i>▤</i><span><b>${esc(METHOD[acc.method])}${acc.bank?' · '+esc(acc.bank):''}</b><small>${esc(acc.title)} · ${esc(acc.number)}</small></span><em>›</em>`:'<i>＋</i><span><b>Link account</b><small>Easypaisa, JazzCash or bank</small></span><em>›</em>'}</button></div>
 </div>`,{right:'<button class="rf2-wd ghost" id="rf-rec2">records</button>'}));
   $('#rf-rec2').onclick=()=>go('records','commission');
-  $$('[data-cancel]').forEach(b=>b.onclick=async()=>{b.disabled=true;try{await api('/api/wallet/cancel',{id:+b.dataset.cancel},crypto.randomUUID());toast('Request cancelled. Commission returned.');render()}catch(e){toast(e.message);b.disabled=false}});
-  $$('[data-rfamt]').forEach(b=>b.onclick=()=>{rfAmt=+b.dataset.rfamt;$('#rf-amt').value=rfAmt;$$('[data-rfamt]').forEach(x=>x.classList.toggle('on',x===b))});
-  $('#rf-amt').oninput=e=>{rfAmt=Number(String(e.target.value).replace(/\D/g,''))||0;$$('[data-rfamt]').forEach(x=>x.classList.toggle('on',+x.dataset.rfamt===rfAmt))};
-  $('#rf-pick').onclick=()=>{if(!accs.length){go('bank');return}
-    const d=document.createElement('div');d.className='sheet-ov';d.innerHTML=`<div class="sheet"><div class="sheet-h"><b>Withdraw Method</b><button aria-label="Close">✕</button></div><div class="sheet-b">${accs.map(a=>`<button type="button" class="cwd-row" data-pick="${a.id}"><i>▤</i><span><b>${esc(METHOD[a.method])}${a.bank?' · '+esc(a.bank):''}</b><small>${esc(a.title)} · ${esc(a.number)}</small>${holdLeft(a)}</span><em>›</em></button>`).join('')}<button type="button" class="cwd-row" id="pick-add"><i>＋</i><span><b>Manage accounts</b></span><em>›</em></button></div></div>`;
-    document.body.appendChild(d);const shut=()=>d.remove();d.onclick=e=>{if(e.target===d)shut()};d.querySelector('.sheet-h button').onclick=shut;
-    d.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{rfAcc=+b.dataset.pick;shut();render()});d.querySelector('#pick-add').onclick=()=>{shut();go('bank')}};
-  $('#rf-go').onclick=async e=>{const err=$('#rf-err');err.textContent='';
-    if(!rfAcc){err.textContent='Link and select a payout account.';return}
+  if($('#rf-amt'))$('#rf-amt').oninput=e=>{rfAmt=Number(String(e.target.value).replace(/\D/g,''))||0};
+  $('#rf-pick').onclick=()=>{if(!accs.length){go('bank');return}acctSheet(accs,id=>{rfAcc=id;render()},()=>go('bank'))};
+  if($('#rf-go'))$('#rf-go').onclick=async e=>{const err=$('#rf-err');err.textContent='';
+    if(!rfAcc){toast('Link a payout account first.');go('bank');return}
     if(!rfAmt||rfAmt<L.min||rfAmt>L.max){err.textContent='Enter an amount from '+fmt(L.min)+' to '+fmt(L.max)+' VC.';return}
     if(rfAmt>A.stored){err.textContent='Your commission balance is '+fmt(A.stored)+' VC.';return}
     const b=e.currentTarget;b.disabled=true;
@@ -637,7 +630,7 @@ window.showMyLogin=first=>{
   ${has?`<div class="ml-row"><small>PASSWORD</small><b id="ml-pw" data-pw="${esc(dv.pw)}">••••••••••••</b><button class="btn-ghost ml-s" id="ml-show">SHOW</button><button class="btn-ghost ml-c" data-c="${esc(dv.pw)}">COPY</button></div>`:'<p class="small muted">Your password is the one you chose (it is not stored on this phone).</p>'}
   <p class="muted small">Never share your password with anyone. You can change it in Security Center.</p></div>`);
   $$('.ml-c').forEach(b=>b.onclick=async()=>{try{await navigator.clipboard.writeText(b.dataset.c);toast('Copied')}catch{toast(b.dataset.c)}});
-  const sh=$('#ml-show');if(sh)sh.onclick=()=>{const e=$('#ml-pw'),on=sh.textContent==='SHOW';e.textContent=on?e.dataset.pw:'••••••••••••';sh.textContent=on?'HIDE':'SHOW'};
+  const sh=$('#ml-show');if(sh)sh.onclick=()=>{const e=$('#ml-pw'),on=sh.dataset.shown!=='1';sh.dataset.shown=on?'1':'0';e.textContent=on?e.dataset.pw:'••••••••••••';sh.textContent=on?'HIDE':'SHOW'};
 };
 window.goPage=go;
 window.pgx={GFX,PAGES,api,frame,paint,go,render:()=>render(),when,short,esc,fmt,$,$$,copyText,STATUS,toast:m=>toast(m),loadMe,get me(){return me}};

@@ -219,12 +219,14 @@ const Music=(()=>{
 function openSettings(){
   const pct=Math.round(Music.vol*100);
   modal('Settings',`<div class="set-list">
+    <div class="set-row col"><div><b>🌐 Language · زبان</b><small>Choose the language of the whole game</small></div><div class="lang-pick"><button type="button" data-lang="en" class="${window.LANG&&LANG.ur?'':'on'}">English</button><button type="button" data-lang="ur" class="${window.LANG&&LANG.ur?'on':''}">اردو</button></div></div>
     <div class="set-row"><div><b>🎵 Music</b><small>Background music that changes with each game</small></div><button class="tgl ${Music.on?'on':''}" id="set-music" role="switch" aria-checked="${Music.on}" aria-label="Music"><i></i></button></div>
     <div class="set-row"><div><b>🔊 Sound effects</b><small>Spins, chips, wins and button clicks</small></div><button class="tgl ${sound?'on':''}" id="set-sfx" role="switch" aria-checked="${!!sound}" aria-label="Sound effects"><i></i></button></div>
     <div class="set-row col"><div><b>Sound effects volume</b><small id="set-spct">${Math.round(sfx.vol*100)}%</small></div><input type="range" id="set-svol" min="0" max="100" value="${Math.round(sfx.vol*100)}" aria-label="Sound effects volume"></div>
     <div class="set-row col"><div><b>Music volume</b><small id="set-pct">${pct}%</small></div><input type="range" id="set-vol" min="0" max="100" value="${pct}" aria-label="Music volume"></div>
     <p class="muted small">Your choices are saved on this device.</p></div>`);
   const tg=(el,on)=>{el.classList.toggle('on',on);el.setAttribute('aria-checked',on)};
+  $$('.lang-pick button').forEach(b=>b.onclick=()=>{if(window.LANG&&(b.dataset.lang==='ur')!==LANG.ur)LANG.set(b.dataset.lang)});
   $('#set-music').onclick=e=>{Music.setOn(!Music.on);tg(e.currentTarget,Music.on)};
   $('#set-sfx').onclick=e=>{sound=!sound;try{localStorage.setItem('velvet-sound',sound?'1':'0')}catch{}tg(e.currentTarget,sound);if(sound){sfx.unlock();sfx.click()}else sfx.stopAll?.();paintSound()};
   $('#set-svol').oninput=e=>{sfx.setVol(e.target.value/100);$('#set-spct').textContent=e.target.value+'%'};$('#set-svol').onchange=()=>{sfx.unlock();sfx.chip()};

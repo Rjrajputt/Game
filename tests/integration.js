@@ -90,12 +90,12 @@ d=await api('/api/admin/request/resolve',{id:depId,decision:'approve'},'admin');
 d=await api('/api/me',null,'w');ok(d.user.balance===3000&&d.user.granted===1000&&d.user.wager_target>=1000,'approved deposit credits VC, counts for levels and adds a wager target');ok(db.prepare('SELECT can_play FROM users WHERE id=?').get(d.user.id).can_play===1,'an approved deposit unlocks play for good');
 d=await api('/api/wallet',null,'w');ok(d.wager.left===3000,'wager left is published (sign-up bonus + deposit)');
 // transaction password + linked accounts
-d=await api('/api/accounts/add',{method:'jazzcash',title:'Ali Khan',number:'03001234567',txpw:'123456'},'w');ok(d.status===400,'linking needs a transaction password first');
+d=await api('/api/accounts/add',{method:'jazzcash',title:'Ali Khan',number:'03001234567',txpw:'123456'},'w');ok(d.status===400,'linking needs the account details (CNIC) first');
 d=await api('/api/txpw/set',{login:'wrong-password-1',password:'482913'},'w');ok(d.status===400,'transaction password needs the login password');
 d=await api('/api/txpw/set',{login:'WalletPlayer_42!',password:'WalletPlayer_42!'},'w');ok(d.status===400,'transaction password must differ from login password');
 d=await api('/api/txpw/set',{login:'WalletPlayer_42!',password:'482913'},'w');ok(d.status===200,'transaction password set');
 d=await api('/api/txpw/set',{login:'WalletPlayer_42!',password:'111222'},'w');ok(d.status===409,'cannot set twice');
-d=await api('/api/accounts/add',{method:'jazzcash',title:'Ali Khan',number:'03001234567',txpw:'000000'},'w');ok(d.status===400&&/tries left/.test(d.error),'wrong transaction password rejected');
+d=await api('/api/accounts/add',{method:'jazzcash',title:'Ali Khan',number:'03001234567',txpw:'000000'},'w');ok(d.status===400&&!/tries left/.test(d.error),'linking an account does not ask for the transaction password (withdrawing game VC still does)');
 d=await api('/api/accounts/add',{method:'jazzcash',title:'Ali Khan',number:'12345',txpw:'482913',cnic:'3520112345671'},'w');ok(d.status===400,'invalid mobile number rejected');
 d=await api('/api/accounts/add',{method:'bank',title:'Ali Khan',number:'PK36SCBL0000001123456702',bank:'',txpw:'482913',cnic:'3520112345671'},'w');ok(d.status===400,'bank name required');
 db.prepare("INSERT INTO settings VALUES('acc_hold_hours','0') ON CONFLICT(key) DO UPDATE SET value='0'").run();d=await api('/api/accounts/add',{method:'jazzcash',title:'Ali Khan',number:'+923001234567',txpw:'482913',cnic:'3520112345671'},'w');ok(d.status===200&&d.accounts[0].number==='03001234567','JazzCash account linked (number normalised)');const acc1=d.accounts[0].id;

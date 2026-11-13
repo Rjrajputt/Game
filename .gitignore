@@ -12,8 +12,3 @@ android/build/
 *.apk
 *.idsig
 tests/screenshots/
-admin-setup.json
-hosting.json
-pointer-private.pem
-downloads/
-*.zip

@@ -1894,3 +1894,29 @@ body.in-chat #bottomnav{display:none!important}
  .rf2-hw .rf2-tut>p{flex:1 1 0;margin:0;font-size:13px;line-height:1.45}
 }
 @media (orientation:portrait){.dp-g{position:relative}.dp-g svg{position:absolute;inset:0;width:100%;height:100%}}
+
+/* ===== v49: small price tiles (3 per row), small seller button, simple commission withdraw ===== */
+.dp{flex:0 1 auto!important;gap:12px}
+.dp-grid{grid-template-columns:repeat(3,1fr)!important;grid-template-rows:none!important;flex:none!important;gap:8px}
+.dp-tile{padding:6px 2px 8px;border-radius:14px;gap:0;box-shadow:0 3px 0 #b97a12,0 6px 10px rgba(0,0,0,.3)}
+.dp-tile:nth-child(2n){box-shadow:0 3px 0 #b5385c,0 6px 10px rgba(0,0,0,.3)}.dp-tile:nth-child(3n){box-shadow:0 3px 0 #2a67c4,0 6px 10px rgba(0,0,0,.3)}
+.dp-g{position:static!important;flex:none!important;height:40px!important;width:100%}.dp-g svg{position:static!important;width:auto!important;height:100%!important}
+.dp-tile b{font-size:14px}.dp-tile small{font-size:10px}
+.dp-seller{padding:6px 10px;border-radius:12px;gap:8px;box-shadow:0 3px 0 #7a5208}.dp-si{width:34px;height:30px}.dp-st b{font-size:13px}.dp-st small{font-size:11px}.dp-seller em{font-size:20px}
+.dp-h{font-size:12px}
+.cwd-card.cw2-card{background:linear-gradient(160deg,#3a1a6e,#1f0f45);border:1px solid #7a4ad0;color:#fff;box-shadow:0 8px 18px rgba(0,0,0,.35)}
+.cwd-card.cw2-card small{color:#e3d4ff;letter-spacing:.16em;font-weight:900;font-size:11px}
+.cwd-card.cw2-card>b{color:#ffd36b;text-shadow:0 2px 0 rgba(0,0,0,.4)}
+.cwd-card.cw2-card p{color:#cdbbff}
+.cwd .cwd-card.cw2-card input{background:#150a2e;color:#fff;border:2px solid #5a3fa8}.cwd .cwd-card.cw2-card input::placeholder{color:#8c7ab8}
+.cwd-go.lock,.cwd-go:disabled.lock{background:linear-gradient(#6b6784,#4a4660);color:#bdb8d2;box-shadow:0 4px 0 #36334a;opacity:1}
+.cwd-card.cw2-card .rf-why{color:#ffb4c0;font-size:12px}
+
+/* ===== v49: language switch + Urdu (اردو) ===== */
+.lang-btn{position:absolute;top:calc(10px + env(safe-area-inset-top));right:12px;z-index:5;background:rgba(255,255,255,.12);color:#ffe9a8;border:1px solid rgba(255,214,107,.55);border-radius:999px;padding:6px 14px;font:800 14px/1.2 inherit;cursor:pointer;backdrop-filter:blur(4px)}
+.lang-pick{display:flex;gap:8px;margin-top:8px;width:100%}.lang-pick button{flex:1;padding:9px 6px;border-radius:12px;border:2px solid #5a3fa8;background:#1b0d3a;color:#cdbbff;font-weight:800;font-size:15px}
+.lang-pick button.on{background:linear-gradient(#ffd36b,#e0a020);color:#3a2300;border-color:#ffe29a}
+html.ur,html.ur body,html.ur button,html.ur input,html.ur select,html.ur textarea{font-family:'Noto Naskh Arabic','Noto Nastaliq Urdu','Jameel Noori Nastaleeq','Segoe UI','Noto Sans Arabic',Tahoma,Arial,sans-serif}
+html.ur *{letter-spacing:0!important;text-transform:none!important;word-spacing:normal}
+html.ur body{line-height:1.45}
+html.ur .brand-mark,html.ur .auth-mark{font-family:inherit}

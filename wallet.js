@@ -88,6 +88,7 @@ CREATE TABLE IF NOT EXISTS ref_bettors(user_id INTEGER NOT NULL,bucket INTEGER N
   }
   /* verified outside the idempotency transaction so wrong-attempt counters survive; the secret never reaches the request log */
   const txGate = asyncRoute(async (req, res, next) => { playerOnly(req); const pw = req.body && req.body.txpw; if (req.body) delete req.body.txpw; await checkTx(req.user.id, pw); next(); });
+  const noTx = (req, res, next) => { playerOnly(req); if (req.body) delete req.body.txpw; next(); };
   /* the ID-card number is lifted out of the body before the idempotency log can store it */
   const cnicGate = (req, res, next) => { req._cnic = req.body && req.body.cnic; if (req.body) delete req.body.cnic; next(); };
   const safe = () => app.locals.safety;
@@ -114,7 +115,7 @@ CREATE TABLE IF NOT EXISTS ref_bettors(user_id INTEGER NOT NULL,bucket INTEGER N
 
   /* ---------- linked accounts ---------- */
   const accounts = id => db.prepare('SELECT id,method,title,number,bank,created FROM payment_accounts WHERE user_id=? ORDER BY id').all(id);
-  app.post('/api/accounts/add', auth, txGate, cnicGate, mutation('acadd', req => {
+  app.post('/api/accounts/add', auth, noTx, cnicGate, mutation('acadd', req => {
     needPhone(req);
     const cnic = safe().normCnic(req._cnic); if (!cnic) fail('Enter your 13-digit ID card (CNIC) number, digits only.');
     const h = safe().cnicHash(cnic), mine = db.prepare('SELECT cnic_hash FROM users WHERE id=?').get(req.user.id);
@@ -192,7 +193,6 @@ CREATE TABLE IF NOT EXISTS ref_bettors(user_id INTEGER NOT NULL,bucket INTEGER N
 
   /* commission is withdrawn straight from the Refer & Earn balance: no wager, its own daily limit and amount range */
   /* v46: commission withdrawals no longer ask for the transaction password */
-  const noTx = (req, res, next) => { playerOnly(req); if (req.body) delete req.body.txpw; next(); };
   app.post('/api/agent/withdraw', auth, noTx, mutation('cwithdraw', req => {
     { const b = app.locals.wdBlock(req.user.id, true); if (b) fail(b, 403); }
     const c = config(), amount = req.body.amount, u = user(req.user.id);
