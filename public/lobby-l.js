@@ -8,7 +8,7 @@ const PROMOS=[['vip','🎁','VIP Gift'],['bonus','💰','Free Bonus'],['scratch'
 const CATS=[['all','🔥','All'],['slots','🎰','Slots'],['live','🎡','Live'],['cards','🃏','Cards'],['arcade','🚀','Arcade']];
 let filter='all',built=false,fi=0,fTimer=0;
 const ph=g=>/\//.test(g.img)?g.img:'/art/'+g.img+'.jpg';
-const tile=g=>`<button class="ll-tile" data-play="${g.id}" aria-label="Play ${esc(g.name)}"><img src="/art/s/${g.img}.jpg?w=240" alt="" loading="lazy" decoding="async">${g.badge?`<em class="ll-badge ${g.badge.toLowerCase()}">${g.badge}</em>`:''}<span class="ll-nm"><b>${esc(g.name)}</b><small>Velvet Studios</small></span></button>`;
+const tile=g=>`<button class="ll-tile" data-play="${g.id}" aria-label="Play ${esc(g.name)}"><img src="/art/s/${g.img}.jpg?w=240" alt="" loading="lazy" decoding="async">${g.badge?`<em class="ll-badge ${g.badge.toLowerCase()}">${g.badge}</em>`:''}<span class="ll-nm"><b>${esc(g.name)}</b><small>Sitara Studios</small></span></button>`;
 function meta2(id){return META.find(g=>g.id===id)}
 function paintFeatured(){const g=meta2(FEATURED[fi%FEATURED.length]);const f=document.getElementById('ll-feat');if(!f||!g)return;f.dataset.play=g.id;f.innerHTML=`<img src="/art/s/${g.img}.jpg?w=320" alt=""><em class="ll-badge ${(g.badge||'hot').toLowerCase()}">${g.badge||'HOT'}</em><span class="ll-nm big"><b>${esc(g.name)}</b><small>${esc(g.sub||'')}</small></span><span class="ll-play">PLAY</span>`}
 function paintTop(){

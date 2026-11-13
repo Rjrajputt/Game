@@ -6,7 +6,7 @@ fs.mkdirSync(SHOTS,{recursive:true});
 const file=path.join(root,'.cache','ui10.sqlite');for(const x of [file,file+'-wal',file+'-shm'])try{fs.unlinkSync(x)}catch{}
 fs.rmSync(path.join(root,'.cache','support'),{recursive:true,force:true});
 const KEY='xkeysib-'+'a'.repeat(40),MC='http://127.0.0.1:4778';
-const env={...process.env,PORT:String(P),PUBLIC_URL:BASE,TRUST_PROXY:'1',NODE_ENV:'test',SIGNUP_BONUS:'2000',DB_PATH:file,MAIL_API:MC+'/v3/smtp/email',SMTP_HOST:'127.0.0.1',SMTP_PORT:'4779',SMTP_PLAIN:'1'};
+const env={...process.env,PORT:String(P),PUBLIC_URL:BASE,TRUST_PROXY:'1',NODE_ENV:'test',ALLOW_BROWSER:'1',SIGNUP_BONUS:'2000',DB_PATH:file,MAIL_API:MC+'/v3/smtp/email',SMTP_HOST:'127.0.0.1',SMTP_PORT:'4779',SMTP_PLAIN:'1'};
 spawnSync(process.execPath,['manage.js','admin','+923000000009','AdminTestPassword_1!'],{cwd:root,env});
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));let checks=0;const ok=(v,m)=>{if(!v)throw new Error('FAIL: '+m);checks++;};
 const codeFor=async(to,re)=>{for(let i=0;i<20;i++){const m=(await (await fetch(MC+'/ctl/mails')).json()).mails.filter(x=>x.to===to&&re.test(x.subject)).pop();if(m)return /\b(\d{6})\b/.exec(m.text)[1];await sleep(250)}throw new Error('no mail for '+to)};

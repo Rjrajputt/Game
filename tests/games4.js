@@ -1,4 +1,5 @@
 'use strict';
+process.env.ALLOW_BROWSER='1';
 /* Teen Patti family, Red vs Black, Card War, Jhandi Munda, Royal Derby, Rally Wheel: rules, exact return, server flow. */
 const {spawn}=require('child_process'),fs=require('fs'),crypto=require('crypto'),path=require('path');
 const G=require('../games4');

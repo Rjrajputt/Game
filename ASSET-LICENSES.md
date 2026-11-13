@@ -1,4 +1,4 @@
-# Third-party art in Velvet Royale
+# Third-party art in Sitara Royale
 
 Two slots use art bought or downloaded from the Unity Asset Store. The art was re-cut, re-composited and resized
 (see `tools/build-art-unity.py`) into the game's own sprite format.

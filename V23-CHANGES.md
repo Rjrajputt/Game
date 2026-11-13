@@ -1,4 +1,4 @@
-# Velvet Royale v23 — what changed
+# Sitara Royale v23 — what changed
 
 ## Loading screen (Android app v12)
 - Shows the WHOLE door and dragon (fitted to any screen), never cropped.

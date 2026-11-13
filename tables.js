@@ -1,5 +1,5 @@
 'use strict';
-/* Velvet Royale — shared live tables.
+/* Sitara Royale — shared live tables.
    Open tables (any number of players, one shared result): roulette, dragontiger, updown.
    Seat tables (4 seats + dealer, shared round): blackjack, trio.
    Everything is server-authoritative: bets are debited when placed, results are drawn with crypto randomness,
@@ -32,7 +32,7 @@ const CFG = {
   roulette:    { type: 'open', bet: 24000, reveal: 6750, hold: 4500, spots: ROULETTE_SPOTS, title: 'Royal Roulette' },
   dragontiger: { type: 'open', bet: 18000, reveal: 3650, hold: 3500, spots: new Set(['dragon', 'tiger', 'tie']), title: 'Dragon vs Tiger' },
   updown:      { type: 'open', bet: 18000, reveal: 3150, hold: 3500, spots: new Set(['down', 'seven', 'up']), title: '7 Up Down' },
-  blackjack:   { type: 'seat', bet: 18000, hold: 4500, turn: 14000, spots: new Set(['main']), title: 'Velvet Blackjack' },
+  blackjack:   { type: 'seat', bet: 18000, hold: 4500, turn: 14000, spots: new Set(['main']), title: 'Sitara Blackjack' },
   trio:        { type: 'seat', bet: 18000, hold: 4500, decide: 16000, reveal: 3000, spots: new Set(['main']), title: 'Trio Royale' }
 };
 

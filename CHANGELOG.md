@@ -1,5 +1,18 @@
 # Changelog (recent)
 
+## v51
+- The game is now called **Sitara Royale** (was Velvet Royale): app name, new star icon and logo, login and loading screens, lobby, footer, Download page, admin panel, e-mails/SMS texts, share texts, Urdu text. The Android package ID, cookie and saved-data names stay the same on purpose, so the new app installs over the old one and nobody loses their login. Live blackjack is now "Sitara Blackjack"; studio name "Sitara Studios".
+- Game withdrawal accounts and commission withdrawal accounts are now two separate lists (3 each). Linking an account in one list no longer shows in the other; the same number may be used in both. Accounts linked before this update stay in the game list; the commission list starts empty. Admin player view labels each account [GAME] or [COMMISSION].
+- Wallet (Deposit / Withdraw), Withdraw Details and the seller pages are locked upright in the app (the app now really forces portrait on these pages instead of following the phone's sensor). App v20.
+- The download file on the server is `downloads/Sitara-Royale.apk` (the old name `Velvet-Royale.apk` still works as a fallback).
+- New test `tests/v51.js` (19 checks).
+
+## v50
+- No more waiting period for a newly linked payout account: players can withdraw straight away (the admin setting was removed; an old stored value is ignored). Withdrawals are still refused when the admin froze or held the account.
+- The web game is closed for good. Only the Android app (v19) can open the game, its pictures and its wallet/game API. Browsers get the Download page; player logins from a browser are refused. The owner's admin panel (`/admin`) stays reachable because it is how the game is run. How it works: the app adds a secret token (`app-key.txt` on the server, same value compiled into the APK) to its User-Agent; `appgate.js` checks it. `app-key.txt` is secret and is NOT in the GitHub repo: create it (20+ random characters) or set `APP_KEY`. Without it nobody can open the game. Tests use `ALLOW_BROWSER=1`.
+- Speed: client scripts and style sheets are minified (`node tools/minify.js`, uses esbuild on the developer machine only, output in `public/min`, used only while it matches the source), brotli (level 11/10) for the bundle and style sheets (JS 150 -> 125 KB, CSS 65 -> 51 KB on the wire), 7-day cache for versioned files, SQLite tuned (synchronous NORMAL, bigger cache, memory temp store, memory-mapped reads).
+- New test `tests/v50.js` (36 checks); `tests/v10.js` updated.
+
 ## v49
 - Commission withdrawal no longer asks for a transaction password. Linking a payout account (Bank Accounts) no longer needs it either; game-money withdrawals still do.
 - Commission "Withdraw Details" page is simple: commission collected, an amount box, a WITHDRAW button and the withdraw method. No yellow card, no price chips. The button is green at 1,000 or more and a locked gray button below that (any amount 1,000-10,000).

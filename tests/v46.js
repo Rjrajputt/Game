@@ -2,7 +2,7 @@
 /* v46: staff accounts and permissions, chips sellers, USDT TRC20 auto-check (mock chain), send by ID, cash records. Run: node tests/v46.js */
 const assert=require('node:assert/strict'),fs=require('fs'),path=require('path'),{spawn,spawnSync}=require('child_process'),{randomUUID}=require('crypto'),Database=require('better-sqlite3');
 const root=path.resolve(__dirname,'..'),file=path.join(root,'.cache','v46.sqlite');fs.mkdirSync(path.dirname(file),{recursive:true});for(const x of [file,file+'-wal',file+'-shm'])try{fs.unlinkSync(x)}catch{}
-const PORT=3146,env={...process.env,PORT:String(PORT),TRUST_PROXY:'0',NODE_ENV:'test',SIGNUP_BONUS:'200000',ALLOW_PHONE_SIGNUP:'1',REQUIRE_DEPOSIT:'0',DB_PATH:file,API_RATE_LIMIT:'100000',NO_BACKUP:'1'};
+const PORT=3146,env={...process.env,PORT:String(PORT),TRUST_PROXY:'0',NODE_ENV:'test',ALLOW_BROWSER:'1',SIGNUP_BONUS:'200000',ALLOW_PHONE_SIGNUP:'1',REQUIRE_DEPOSIT:'0',DB_PATH:file,API_RATE_LIMIT:'100000',NO_BACKUP:'1'};
 assert.equal(spawnSync(process.execPath,['manage.js','admin','+923000000001','TestAdminPassword_42!'],{cwd:root,env,encoding:'utf8'}).status,0);
 const cookies={};let checks=0;const ok=(v,m)=>{assert(v,m);checks++};
 async function api(p,body,who='a',key=randomUUID()){const r=await fetch('http://127.0.0.1:'+PORT+p,{method:body?'POST':'GET',headers:{...(cookies[who]?{Cookie:cookies[who]}:{}),...(body?{'Content-Type':'application/json','X-Velvet-Client':'pilot','X-Request-ID':key}:{})},body:body?JSON.stringify(body):undefined});const sc=r.headers.get('set-cookie');if(sc)cookies[who]=sc.split(';')[0];let j={};try{j=await r.json()}catch{}return {status:r.status,...j}}

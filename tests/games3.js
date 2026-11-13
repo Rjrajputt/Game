@@ -1,4 +1,5 @@
 'use strict';
+process.env.ALLOW_BROWSER='1';
 /* Andar Bahar, Baccarat, Sic Bo, Royal Poker: rules, exact/simulated return-to-player, server flow. */
 const {spawn}=require('child_process'),fs=require('fs'),crypto=require('crypto'),path=require('path');
 const G=require('../games3');

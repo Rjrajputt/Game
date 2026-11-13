@@ -1,70 +1,189 @@
-# Velvet Royale
+# Sitara Royale — connected player pilot v2
 
-A virtual-coin ("VC") card, slot and arcade game platform: a Node.js server with a SQLite database, a browser/phone web client, a browser admin panel, and an Android wrapper app.
-Currency rule: **1 VC = Rs 1**. Players buy chips from official chips sellers; withdrawals are handled **manually** by the owner (nothing is paid automatically).
+Seven original virtual-coin games, a server-authoritative wallet, phone/password registration, a browser-based admin panel, and a signed Android client.
 
-> 18+ only. Original game art and rules; no third-party game assets are redistributed unmodified (see `ASSET-LICENSES.md`).
+## Status — read before sharing
 
-## What is in here
+**Implemented and locally tested; not yet deployed to your hosting.** The APK opens a server-connection screen. It cannot log in or play until you supply a publicly reachable HTTPS address running the included backend. There is no default production address, localhost dependency on the player's phone, or embedded administrator password.
 
-| Path | What it is |
+The Arena workspace preview is access-protected. It is useful for authenticated workspace testing, but its hostname is NOT a public game server for an APK or external players. Do not paste workspace traffic tokens into the APK. Deploy the backend on your permitted hosting first.
+
+This is a limited-group pilot, not a commercial gambling system, independently certified game, or zero-bug guarantee. Phone numbers are unverified. No real money, purchases, redemptions, player-to-player transfers, or withdrawals are supported.
+
+## Games
+
+| Game | Included mechanics |
 |---|---|
-| `server.js`, `index.js` | Express server, accounts, rounds, admin routes, static files |
-| `store.js`, `engine.js`, `games2-4.js`, `tables.js`, `pattitable.js`, `jackpot.js` | Database and game engines (slots, tables, arcade) |
-| `wallet.js` | Withdrawals, payout accounts, limits, commission withdrawal |
-| `referral.js` | Phone OTP, Refer & Earn account, two-level bet commission, holds / freezes / pause, owner deletes a Refer & Earn account |
-| `sellers.js` | Chips sellers, USDT (TRC20) purchase orders (checked by hand), send chips by ID, cash records |
-| `staff.js` | Staff accounts with limited permissions, owner "needs attention" counters |
-| `safety.js`, `support.js`, `promo.js`, `extras.js`, `trust.js`, `mailer.js` | Protection tools, support chat, promotions, backups/reports, fairness page, email |
-| `public/` | Web client (`client.js`, `pages.js`, `seller-ui.js`, `promo-ui.js`, `slots.js`, ...) and admin panel (`admin.html`, `admin*.js`, `admin.css`) |
-| `android/` | Android wrapper source (`build-apk.sh`) with a native bridge: WhatsApp links, portrait lock |
-| `tools/` | Art generators, RTP simulators, deploy helpers |
-| `tests/` | Automated tests |
-| `docs/` | Older notes and checklists |
+| Dragon's Vault | 5×3 reels, 9 fixed paylines, substituting wilds, scatter-awarded stored free spins |
+| Savannah Gold | 5×3 reels, 9 paylines, stored free spins, moving full-reel wilds during free spins, server-selected bonus wheel |
+| Sitara Blackjack | Single deck each hand, hit/stand/double, soft aces, natural blackjack, dealer stands on all 17s |
+| Trio Royale | Instant 3-card comparison against a computer house; NOT a full multiplayer Teen Patti implementation |
+| Chicken Crossing | 12 independent risk steps, three difficulty settings, manual collection |
+| Prism Plinko | 12 fair left/right choices, 13 pockets, three disclosed payout tables |
+| Skybound | Solo aircraft-themed crash game, server clock, manual collection, automatic 25× cap |
 
-## Run it
+The lobby and slots use original AI-generated dragon/savannah artwork, custom CSS/SVG interface graphics, system-rendered symbols/emoji, and synthesized Web Audio effects. There are no PG/Jili/Aviator assets, game integrations, or affiliations. Screenshots supplied by the requester informed the general genres and feature scope, not copied visual assets.
 
-```bash
-npm install --omit=dev
-node manage.js admin +923000000001 "ChooseAStrongPassword"   # creates the owner account
-PORT=3000 node server.js
+The slot rules explain line stake versus total bet, symbol weights, free-spin cap, and bonus behavior. All returns include stake; a return below the bet is a net loss. No progressive jackpot or paid bonus buy is implemented. No adjustable secret player win-rate or outcome-rigging controls are provided.
+
+### v14 additions
+- **Landscape lobby** (phones held sideways, screens up to 520 px tall): wallet bar with ADD / Withdraw, category rail, featured tile, a two-row sideways-scrolling game grid with NEW / HOT / LIVE ribbons, and a bottom strip with Refer & Earn, Rewards, Service, Activity, Fair Play, Member and ADD CASH. The portrait lobby remains for phones held upright and for desktop browsers. Sign-in is two columns in landscape.
+- **Eight more original games (32 in total):** Teen Patti Classic, Muflis Patti (lowest hand wins), Joker Patti (A, K, 4 and 7 are wild), Red vs Black (with Pair Plus), Card War, Jhandi Munda (six symbol dice), Royal Derby (six horses) and Rally Wheel (eight vehicles on a 24-segment wheel). Open rules, original names and art, return 95-97%, ties return the bet. Exact figures come from `games4.js` and `tools/gen-rtp.js`.
+- **Refer & Earn:** the former Agent page, now with a banner and a three-step explanation. The commission rules are unchanged (10% of a friend's first approved deposit of 500+ VC, kept apart from the game balance, moved with a button, no wager on commission VC). Admin tab renamed to match.
+- **APK v8:** the app opens sideways (sensor landscape) outside the setup screen. Untested on a real device.
+- Not built, on purpose: copies or templates of other companies' branded games, and colour-prediction (Wingo-style) games.
+
+### v13 additions
+- **Four more original games:** Andar Bahar, Baccarat (8 decks), Sic Bo, Royal Poker (jacks or better, royal flush 500×). They run on the same server-controlled wallet, with minimum bet 10 VC.
+- **Sitara Studios + game information:** every tile carries the studio label, and the rules (?) button of every game opens an information block with the return to player, bet range and volatility. Figures come from `public/rtp-data.js`, generated by `node tools/gen-rtp.js` (exact calculation, slots by simulation); `node tools/gen-rtp.js --check` fails if the file is out of date.
+- **Retuned return:** Dragon's Vault ≈ 90.1%, Savannah Gold ≈ 89.5%, Prism Plinko 88.9% / 90.5% / 91.3% (low/medium/high). They were 40% / 51% / 46-70% before.
+- **Fair Play & Trust page** (Member > Fair Play & Trust, plus footer links): finished-round results with masked names and round IDs, how results are decided, terms of use, responsible play, contact. **The terms text is a draft and must be reviewed by a qualified person before public launch.** The page does not claim a third-party audit or provably-fair verification, because neither exists.
+- **Admin > Safety > Round lookup:** paste the first 8 characters of a round ID (shown in Bet History and Results) to see the round.
+
+## Registration and coins
+
+- Public phone-number/password signup, with adult-pilot/virtual-coin acknowledgment.
+- Pakistan local 03 numbers normalize to +92; other numbers use international +country format.
+- Phone numbers are **not verified**. The signup acknowledgment is not identity/age verification.
+- Passwords use per-account random salts and scrypt hashes, not plaintext.
+- Every new player receives exactly 2,000 coins in the account-creation transaction.
+- Only authenticated administrators can make extra grants, with a reason and audit entry.
+- Game winnings credit the account automatically; players cannot request free refills.
+- An admin account is separate from player accounts and cannot start game rounds.
+- A unique normalized number prevents duplicate accounts for that exact number, but NOT multiple fake numbers or stolen-number registration. In-memory IP rate limits reduce abuse, not eliminate it.
+
+## Run on a computer for development
+
+Requirements: Node.js 20.20+ or a supported newer LTS release, npm, and persistent disk. `better-sqlite3` is native: if a compatible prebuilt binary cannot be downloaded, installation requires Python 3, make and a C/C++ compiler. Verify that your provider permits these dependencies.
+
+```sh
+npm ci
+node manage.js admin +YOUR_ADMIN_PHONE "A-unique-admin-password-at-least-12-characters"
+npm start
 ```
 
-Open `http://localhost:3000` for the game and `http://localhost:3000/admin` for the owner/staff panel.
+Open `http://localhost:3000` on that computer. Open `/admin` for administration. This HTTP development address is not accepted by the Android client, which requires HTTPS.
 
-Useful environment variables: `PORT`, `DB_PATH` (SQLite file), `PUBLIC_URL`, `NO_BACKUP=1`, `TRUST_PROXY=1` (behind a proxy), `ALLOW_PHONE_SIGNUP=1`, `REQUIRE_DEPOSIT=0`, `API_RATE_LIMIT`.
-Never commit `admin-setup.json`, `hosting.json`, `pointer-private.pem`, keystores or database files (they are in `.gitignore`).
+The database defaults to `data/velvet.sqlite`. It is created on first run. Do not overwrite it with a fresh deployment when accounts already exist.
 
-## Game art
+## Deploy — important for OptikLink
 
-Most pictures are generated: `python3 tools/build-art.py` (needs Pillow) writes `public/art/*.jpg`.
-Crowns of Kemet and Rock Climber use licensed Unity packages that are **not** in this repository; their pictures are already in `public/art`. To regenerate them, extract the packages into `assets-src/unity/` and run `tools/build-art-unity.py`.
+The screenshot shows **Bot Hosting → Discord - JS Bot (Node.JS)**, which confirms a Node-related template exists. It does NOT prove permission to run a non-bot public web backend, custom package installation, HTTPS routing, or persistent storage. Obtain provider approval before creating or repurposing that server. A Discord bot token is not required by this application and should not be supplied to it.
+
+Ask the host:
+
+> May I run a custom Node.js Express backend for an Android virtual-coin casino-style game, with no purchases, payments, real-money prizes, or withdrawals? I need npm installation including better-sqlite3, an always-running Node process, an assigned TCP port, persistent writable storage, a public HTTPS domain/reverse proxy, and backups. Is this permitted, and which template should I use?
+
+This pilot uses **HTTP polling for solo crash rounds**, so WebSockets are not required for v2. Earlier architecture discussions mentioned WebSockets for a shared multiplayer crash game; that is not the implementation shipped here.
+
+### Deployment steps once approved
+
+1. Upload/extract this project to the server's private application directory, NOT a general public file-serving directory.
+2. Install production dependencies with `npm ci --omit=dev`.
+3. Configure a persistent writable disk path for `DB_PATH` (or preserve the default `data` directory across restarts/redeployments).
+4. Set `PORT` to the allocated port. `SERVER_PORT` is also recognized when `PORT` is absent.
+5. Point a valid HTTPS domain to the application via the host's reverse proxy. The app listens on `0.0.0.0`.
+6. Set `PUBLIC_URL` to the exact HTTPS origin, with no path, e.g. `https://play.your-domain.com`.
+7. Set `NODE_ENV=production`. Set `TRUST_PROXY=1` only when exactly one trusted reverse proxy is in front and direct backend access is appropriately restricted. Otherwise leave it unset and configure your proxy topology explicitly in code.
+8. Create your own administrator using `node manage.js admin PHONE PASSWORD`. Do not use the temporary workspace credentials on a public deployment.
+9. Start with `npm start` or `node server.js`. In a permitted Pterodactyl template, select `server.js` as the startup JavaScript file if that setting is offered. Set the environment via the panel; `.env.example` is documentation, not automatically loaded by the application.
+10. Visit `https://YOUR_DOMAIN/api/health`. It should return `ok: true`, `version: 2.0-pilot`, and `currency: virtual-coins` without an extra platform access-token header.
+11. Visit `/admin`, sign in, and test a separate new player signup. Confirm 2,000 starting coins, an admin grant, a completed round, and a server restart with balances preserved.
+12. Install the APK and enter `https://YOUR_DOMAIN` on its connection screen. Then test actual Android devices and mobile connections before inviting a small group.
+
+A raw game-server IP/port is not a complete HTTPS deployment. The APK intentionally refuses HTTP, localhost and invalid TLS; do not disable these safeguards. Host support/terms, DNS, HTTPS, backups and uptime must be resolved before player distribution.
+
+## Android APK
+
+- Package: `com.velvetarcade.demo`
+- Version code: 2; version name: `2.0-pilot`
+- Android 8.0+ (API 26), target API 35.
+- Requires an up-to-date Android System WebView/Chrome.
+- INTERNET is the only requested permission.
+- The native shell presents server setup, checks the HTTPS health endpoint, and opens the hosted app in a same-origin WebView.
+- The game interface and server logic update on the host; the APK does not run a local server or contain a trusted local wallet.
+- On the lobby screen, press Android Back and choose **Server settings** to change the endpoint.
+- The APK is signed with the prior demo signing identity so it is intended to install as an update to the previous demo. It replaces that app's offline experience. The old device-local coin balance does not become a server balance.
+- Demo signing is for testing. Establish and securely back up an owner-controlled release signing identity before wider distribution; changing the signing identity later generally requires uninstalling or a planned signing migration.
+- No physical Android device/emulator testing was completed in this workspace. Compilation and signature/manifest verification passed; native installation, WebView behavior, lifecycle and orientation need a real-device pilot.
+
+### Rebuild the APK
+
+Native source is in `android/`. `android/build-apk.sh` expects Android 35's platform JAR, build-tools 35, a JDK, zip, and your own signing keystore. Configure the variables listed by the script. No signing key is included in the deployment ZIP. Do not publish a signing keystore or passwords.
+
+## Admin tools
+
+`/admin` provides:
+- player search by phone/ID (up to 100 matching accounts),
+- player balance and suspension status,
+- whole-coin grants from 1 to 1,000,000 with required reasons,
+- grant idempotency and audit entries,
+- account suspension/restoration with session revocation,
+- player round history and coin ledger,
+- maintenance pause for new rounds, while existing rounds can finish,
+- administrator audit history.
+
+There are no direct balance-set/delete-ledger buttons or game outcome controls. The server operator still controls the database and source, so this is not a tamper-proof third-party audit service.
+
+### Password recovery during the pilot
+
+There is no SMS or self-service password reset. After verifying the player out of band, the server operator can run:
+
+```sh
+node manage.js reset-password +PLAYER_PHONE "new-unique-password-at-least-12-characters"
+```
+
+This revokes existing sessions and records a server-operator reset event. Do not reset an account merely because someone supplies its unverified phone number. Rotate credentials privately.
+
+### Backups
+
+```sh
+node manage.js backup /your-persistent-backups/velvet.sqlite
+```
+
+This uses SQLite's online backup API. Schedule backups through your host, copy them to a separate protected location, and test restoring them while the server is stopped. A backup contains personal data and password hashes; it must not be downloadable from `public/`.
+
+## Technical boundaries and safeguards
+
+- Express, better-sqlite3, Helmet, express-rate-limit, cookie-parser; see package-lock for exact versions and dependency licenses.
+- SQLite WAL, foreign keys, transactions and a nonnegative balance constraint.
+- Every wallet change has a ledger entry. Rounds and balances persist across Node restarts when the database disk persists.
+- Bets/actions/grants have user-scoped idempotency keys. Duplicate keys return the recorded response. Reusing a key for a different body is rejected.
+- Game randomness uses Node's cryptographic RNG; no client-supplied winning result is accepted.
+- Dealer cards, deck order and future crash points are omitted from active-round responses.
+- One active multi-step round per player. Saved rounds can be recovered after reloading.
+- The UI retains uncertain game requests and retries the same request ID. A network failure is not treated as cancellation.
+- Skybound uses server wall-clock time and settles before a late collect request; mobile latency matters. Time synchronization and clock monitoring are operational requirements.
+- Password hashing, random session tokens hashed in storage, HTTP-only cookies, Secure cookies in production, seven-day session expiry, session revocation, origin/header checks, CSP and basic request/login/signup limits.
+- Rate limits are in-memory and reset on restart. They are not a distributed anti-abuse system. Many testers behind one IP can hit signup limits.
+- Use **one Node process and one persistent SQLite database** for this pilot. Horizontal scaling requires additional architecture; do not run isolated copies with separate wallets.
+- Round/request/ledger records are retained without an automated archival policy. Plan disk monitoring and privacy/deletion policies before a broader launch.
+- No SMS ownership verification, admin MFA, provably-fair commitment scheme for non-slot games (slots have one since v23), independent RNG/RTP audit, comprehensive penetration test, multi-region failover, shared live crash rooms, or full multiplayer card games.
+- No production concurrency capacity or uptime claim has been established.
 
 ## Tests
 
-```bash
-node tests/integration.js   # accounts, admin isolation, games, ledger
-node tests/v28.js && node tests/v34.js
-node tests/v45.js           # OTP, Refer & Earn, bet commission, holds, limits
-node tests/v46.js           # staff roles, chips sellers, cash records
-node tests/v47.js           # owner deletes a Refer & Earn account, number reusable
+```sh
+npm ci
+npm test
+npx playwright install --with-deps chromium
+npm run test:browser
 ```
 
-## Features by area
+Tests create isolated databases under `.cache/`, not real player balances.
 
-**Players**: 36+ games, wallet, wager rule, levels, daily rewards, support chat, records (Cash, Bets, Profit/Loss, Deposits, Withdrawals, Commission, Transactions).
-**Wallet pages** (vertical, one screen): Deposit shows the chip prices and the Official Chips Seller list (players recharge by chatting with a seller on WhatsApp); Withdraw to Easypaisa / JazzCash / bank with a transaction password. Amounts 100 / 300 / 500 / 1,000 / 2,000 / 5,000 / 10,000 / 50,000 VC, 3 a day.
-**Refer & Earn** (sideways): phone OTP, commission only on bets (Level 1 0.18%, Level 2 0.06%), commission withdrawal 1,000–10,000 VC, 5 a day, no transaction password. Tabs: How To Earn, Commission, Ranking, Members, Templates (+ Chips Store for sellers only).
-**Owner tools**: hold any withdrawal (private reason), freeze one player, pause all withdrawals, delete a player's Refer & Earn account (frees the verified number).
-**Chips sellers**: the owner appoints sellers (Admin → Sellers & USDT). Only sellers see the Chips Store tab. A seller buys stock with USDT (TRC20) at the owner's rate with a bonus; the owner checks the payment and approves. Sellers send chips to a player ID. The owner's own WhatsApp is listed first as "Velvet Royale Official".
-**Admin panel**: dashboard with "needs attention" counters, player search, wallet requests, support inbox, Refer & Earn settings, sellers & USDT settings, safety tools, backups, activity log.
-**Staff accounts**: helpers get only the permissions the owner ticks; they cannot change settings, grant VC, reset passwords, open backups or create staff; every action is logged with their name.
+Passed in this workspace:
+- 9 game-engine test cases.
+- 33 API integration assertions, including starter credit, normalized phone uniqueness, player/admin isolation, duplicate/concurrent requests, all games, hidden round state, free-spin stake locking, late crash collection, cap payout, suspension, maintenance, ledger reconciliation and a Node-process restart.
+- Browser suite covering signup, admin grant, all seven games, blackjack reload recovery, dropped-response recovery without a second bet, rules/history, desktop and mobile portrait/landscape dimensions, and no uncaught JS errors during the suite.
+- Android compilation, APK v2/v3 signature verification, package/version/permission inspection.
 
-## Android app
+These tests are not a substitute for OptikLink deployment tests, physical Android testing, security review, long-duration load tests or a carefully monitored pilot. Read `PILOT-CHECKLIST.md` before inviting testers.
 
-`android/` contains the wrapper (full-screen WebView, saved server address, download-once art, `VelvetNative` bridge: `share`, `openUrl` for WhatsApp / Telegram / browser links, `orientation('portrait'|'landscape'|'free')`).
-Build with the Android SDK build-tools and a keystore you create yourself: `ANDROID_JAR=... BUILD_TOOLS=... KEYSTORE=... KEY_ALIAS=... KEYSTORE_PASSWORD=... bash android/build-apk.sh`.
 
-## Deploying on a small Node host
-
-Upload the files (without `node_modules`), run `npm install --omit=dev`, start with `node index.js`, set the environment variables above. Updates are shipped as zips that overwrite the files, followed by a restart; the database is kept.
+## v23 additions
+- **Provably fair slots** (`extras.js`, `public/fair.js`): the server commits to a seed hash, spins use HMAC-SHA256(serverSeed, clientSeed:nonce:block). Rotate the seed to reveal it and re-create every spin in the browser. Slots only; other games still use the server's secure random generator.
+- **Daily check-in** (7-day streak), **promo codes**, **leaderboard** (daily/7/30 days), **new slot Pharaoh's Treasure** (`egypt`).
+- **Admin > Tools**: health, daily backups (`data/backups`, last 7, `VACUUM INTO`), profit-and-loss report, per-game off switch and max bet, promo codes, leaderboard prize text.
+- Tests: `node tests/extras.cjs` (needs a running test server, see the header of the file).
+- gzip for the client text files, one badge rule (LIVE/NEW/HOT) in `public/badges.js`.

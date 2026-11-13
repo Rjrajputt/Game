@@ -18,7 +18,7 @@ const TZ = 5 * 3600000; /* Pakistan time */
 const dayKey = ms => Math.floor((ms + TZ) / 86400000), dayStart = k => k * 86400000 - TZ;
 const GAME_NAMES = {
   dragon: 'Dragon’s Vault', safari: 'Savannah Gold', tiger: 'Tiger’s Fortune', buffalo: 'Thunder Buffalo', forest: 'Enchanted Forest', egypt: 'Pharaoh’s Treasure', kemet: 'Crowns of Kemet', climber: 'Rock Climber', crash: 'Skybound', chicken: 'Chicken Crossing', plinko: 'Prism Plinko',
-  roulette: 'Royal Roulette', dragontiger: 'Dragon vs Tiger', updown: '7 Up Down', blackjack: 'Velvet Blackjack', trio: 'Trio Royale',
+  roulette: 'Royal Roulette', dragontiger: 'Dragon vs Tiger', updown: '7 Up Down', blackjack: 'Sitara Blackjack', trio: 'Trio Royale',
   mines: 'Gem Mines', tower: 'Sky Tower', hilo: 'Hi-Lo Cards', dice: 'Lucky Dice', limbo: 'Star Limbo', coin: 'Royal Coin', wheel: 'Fortune Wheel', keno: 'Lucky Keno', scratch: 'Golden Scratch', fruit: 'Fruit Frenzy',
   andar: 'Andar Bahar', baccarat: 'Baccarat', sicbo: 'Sic Bo', poker: 'Royal Poker',
   patti: 'Teen Patti Classic', muflis: 'Muflis Patti', jokerpatti: 'Joker Patti', redblack: 'Red vs Black', war: 'Card War', jhandi: 'Jhandi Munda', horse: 'Royal Derby', rally: 'Rally Wheel'
@@ -43,11 +43,20 @@ const wageredTotal = (db, id) => db.prepare('SELECT COALESCE(SUM(bet),0) n FROM 
 module.exports = function mountWallet(app, { db, auth, admin, mutation, fail, user, ledger, authLimit, hashPassword, verifyPassword, asyncRoute }) {
   db.exec(`CREATE TABLE IF NOT EXISTS payment_requests(id INTEGER PRIMARY KEY AUTOINCREMENT,user_id INTEGER NOT NULL REFERENCES users(id),kind TEXT NOT NULL,amount INTEGER NOT NULL,details TEXT NOT NULL,status TEXT NOT NULL,note TEXT,created INTEGER NOT NULL,resolved INTEGER,actor INTEGER);
 CREATE INDEX IF NOT EXISTS payreq_user ON payment_requests(user_id,id DESC);CREATE INDEX IF NOT EXISTS payreq_status ON payment_requests(status,id DESC);
-CREATE TABLE IF NOT EXISTS payment_accounts(id INTEGER PRIMARY KEY AUTOINCREMENT,user_id INTEGER NOT NULL REFERENCES users(id),method TEXT NOT NULL,title TEXT NOT NULL,number TEXT NOT NULL,bank TEXT,created INTEGER NOT NULL,UNIQUE(user_id,method,number));
+CREATE TABLE IF NOT EXISTS payment_accounts(id INTEGER PRIMARY KEY AUTOINCREMENT,user_id INTEGER NOT NULL REFERENCES users(id),method TEXT NOT NULL,title TEXT NOT NULL,number TEXT NOT NULL,bank TEXT,created INTEGER NOT NULL,scope TEXT NOT NULL DEFAULT 'game',UNIQUE(user_id,scope,method,number));
 CREATE TABLE IF NOT EXISTS commissions(id INTEGER PRIMARY KEY AUTOINCREMENT,user_id INTEGER NOT NULL REFERENCES users(id),from_user INTEGER NOT NULL REFERENCES users(id),amount INTEGER NOT NULL,deposit_amount INTEGER NOT NULL,request_id INTEGER,created INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS comm_up ON commissions(user_id,created DESC);
 CREATE TABLE IF NOT EXISTS ref_hourly(user_id INTEGER NOT NULL,bucket INTEGER NOT NULL,bet_sum INTEGER NOT NULL DEFAULT 0,bettors INTEGER NOT NULL DEFAULT 0,commission INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(user_id,bucket));
 CREATE TABLE IF NOT EXISTS ref_bettors(user_id INTEGER NOT NULL,bucket INTEGER NOT NULL,member INTEGER NOT NULL,PRIMARY KEY(user_id,bucket,member));`);
+/* v51: the main-game payout accounts and the commission payout accounts are two separate lists (old rows stay in the game list) */
+try {
+  if (!db.prepare('PRAGMA table_info(payment_accounts)').all().some(c => c.name === 'scope')) {
+    db.exec(`BEGIN; CREATE TABLE payment_accounts_n(id INTEGER PRIMARY KEY AUTOINCREMENT,user_id INTEGER NOT NULL REFERENCES users(id),method TEXT NOT NULL,title TEXT NOT NULL,number TEXT NOT NULL,bank TEXT,created INTEGER NOT NULL,scope TEXT NOT NULL DEFAULT 'game',UNIQUE(user_id,scope,method,number));
+      INSERT INTO payment_accounts_n(id,user_id,method,title,number,bank,created,scope) SELECT id,user_id,method,title,number,bank,created,'game' FROM payment_accounts;
+      DROP TABLE payment_accounts; ALTER TABLE payment_accounts_n RENAME TO payment_accounts; COMMIT;`);
+  }
+} catch (e) { try { db.exec('ROLLBACK'); } catch {} console.error('payment_accounts migration failed', e.message); }
+
   /* older databases allowed one commission per friend (UNIQUE); every deposit now earns commission */
   { const sql = (db.prepare("SELECT sql FROM sqlite_master WHERE name='commissions'").get() || {}).sql || '';
     if (/from_user INTEGER NOT NULL UNIQUE/.test(sql)) db.transaction(() => {
@@ -114,25 +123,26 @@ CREATE TABLE IF NOT EXISTS ref_bettors(user_id INTEGER NOT NULL,bucket INTEGER N
   }));
 
   /* ---------- linked accounts ---------- */
-  const accounts = id => db.prepare('SELECT id,method,title,number,bank,created FROM payment_accounts WHERE user_id=? ORDER BY id').all(id);
+  const accounts = (id, scope = 'game') => db.prepare('SELECT id,method,title,number,bank,created FROM payment_accounts WHERE user_id=? AND scope=? ORDER BY id').all(id, scope);
+  const scopeOf = req => (req.body && req.body.scope === 'commission' ? 'commission' : 'game');
   app.post('/api/accounts/add', auth, noTx, cnicGate, mutation('acadd', req => {
     needPhone(req);
     const cnic = safe().normCnic(req._cnic); if (!cnic) fail('Enter your 13-digit ID card (CNIC) number, digits only.');
     const h = safe().cnicHash(cnic), mine = db.prepare('SELECT cnic_hash FROM users WHERE id=?').get(req.user.id);
     if (mine.cnic_hash && mine.cnic_hash !== h) fail('This ID card number is different from the one already linked to your game account. Use the same ID card or contact Support.', 409);
     if (!mine.cnic_hash && db.prepare('SELECT 1 FROM users WHERE cnic_hash=?').get(h)) fail('This ID card is already linked to another game account. One ID card can be used for one account only. Contact Support if this is a mistake.', 409);
-    const method = req.body.method; if (!METHODS[method]) fail('Choose Easypaisa, JazzCash or Bank account.');
+    const scope = scopeOf(req), method = req.body.method; if (!METHODS[method]) fail('Choose Easypaisa, JazzCash or Bank account.');
     const title = text(req.body.title, 3, 40, 'The account holder name'); let number = String(req.body.number || '').replace(/[\s-]/g, ''), bank = null;
     if (method === 'bank') { bank = text(req.body.bank, 2, 40, 'The bank name'); number = number.toUpperCase(); if (!/^[A-Z0-9]{8,34}$/.test(number)) fail('Enter the bank account number or IBAN (8–34 letters/digits).'); }
     else { if (/^\+92\d{10}$/.test(number)) number = '0' + number.slice(3); else if (/^92\d{10}$/.test(number)) number = '0' + number.slice(2); if (!/^03\d{9}$/.test(number)) fail('Enter the ' + METHODS[method] + ' mobile number like 03001234567.'); }
-    if (db.prepare('SELECT COUNT(*) n FROM payment_accounts WHERE user_id=?').get(req.user.id).n >= 3) fail('You can link up to 3 accounts. Ask Support to remove one first.', 409);
-    if (db.prepare('SELECT 1 FROM payment_accounts WHERE method=? AND number=? AND user_id!=?').get(method, number, req.user.id)) fail('This account number is already linked to another game account.', 409);
+    if (db.prepare('SELECT COUNT(*) n FROM payment_accounts WHERE user_id=? AND scope=?').get(req.user.id, scope).n >= 3) fail('You can link up to 3 accounts. Ask Support to remove one first.', 409);
+    if (db.prepare('SELECT 1 FROM payment_accounts WHERE scope=? AND method=? AND number=? AND user_id!=?').get(scope, method, number, req.user.id)) fail('This account number is already linked to another game account.', 409);
     try {
-      db.prepare('INSERT INTO payment_accounts(user_id,method,title,number,bank,created) VALUES(?,?,?,?,?,?)').run(req.user.id, method, title, number, bank, Date.now());
+      db.prepare('INSERT INTO payment_accounts(user_id,method,title,number,bank,created,scope) VALUES(?,?,?,?,?,?,?)').run(req.user.id, method, title, number, bank, Date.now(), scope);
       if (!mine.cnic_hash) db.prepare('UPDATE users SET cnic_hash=?,cnic_enc=? WHERE id=?').run(h, safe().encrypt(cnic), req.user.id);
     }
     catch (e) { if (String(e.code).startsWith('SQLITE_CONSTRAINT')) fail('This account or ID card is already linked.', 409); throw e; }
-    return { ok: true, accounts: accounts(req.user.id) };
+    return { ok: true, accounts: accounts(req.user.id, scope) };
   }));
   /* players cannot delete linked accounts themselves: removal is a support request (ID check) */
   app.post('/api/accounts/delete', auth, (req, res) => fail('To protect your money, a linked account can only be removed by Support. Open Support → Bank account removal.', 403));
@@ -141,10 +151,10 @@ CREATE TABLE IF NOT EXISTS ref_bettors(user_id INTEGER NOT NULL,bucket INTEGER N
   const usedToday = (uid, commission) => db.prepare(`SELECT COUNT(*) n FROM payment_requests WHERE user_id=? AND kind='withdraw' AND ${commission ? "source='commission'" : "(source IS NULL OR source!='commission')"} AND status IN ('pending','approved') AND created>=?`).get(uid, dayStart(dayKey(Date.now()))).n;
   const limitsOf = (uid, c = config()) => ({ wd: { daily: c.wd_daily, used: usedToday(uid, false) }, cwd: { min: c.cwd_min, max: c.cwd_max, daily: c.cwd_daily, used: usedToday(uid, true) } });
   /* shared checks for any payout: verified email, a linked account that is old enough */
-  function payoutAccount(req, u) {
+  function payoutAccount(req, u, scope = 'game') {
     needPhone(req);
-    const acc = db.prepare('SELECT * FROM payment_accounts WHERE id=? AND user_id=?').get(req.body.accountId, u.id);
-    if (!acc) fail('Link a payout account first (Wallet → Withdraw → Link account), then select it.');
+    const acc = db.prepare('SELECT * FROM payment_accounts WHERE id=? AND user_id=? AND scope=?').get(req.body.accountId, u.id, scope);
+    if (!acc) fail(scope === 'commission' ? 'Link a commission payout account first (Withdraw Details → Withdraw Method), then select it.' : 'Link a payout account first (Wallet → Withdraw → Link account), then select it.');
     const hold = safe().holdHours() * 3600000, left = acc.created + hold - Date.now();
     if (hold && left > 0) fail('For your safety a newly linked account can be used for withdrawals after ' + safe().holdHours() + ' hours. Try again in about ' + (left > 3600000 ? Math.ceil(left / 3600000) + ' hours' : Math.ceil(left / 60000) + ' minutes') + '.', 409);
     return acc;
@@ -158,7 +168,7 @@ CREATE TABLE IF NOT EXISTS ref_bettors(user_id INTEGER NOT NULL,bucket INTEGER N
     res.json({
       balance: u.balance, hasTx: !!u.has_tx, commission: u.commission, limits: limitsOf(u.id, c), free: Math.min(u.free_vc, u.balance), wager: w,
       config: { pay_info: c.pay_info, wd_info: c.wd_info, dep_min: c.dep_min, dep_max: c.dep_max, wd_options: c.wd_options, wager_mult: c.wager_mult, ref_min_dep: c.ref_min_dep, ref_percent: c.ref_percent, hold_hours: safe().holdHours() },
-      accounts: accounts(u.id),
+      accounts: accounts(u.id), cAccounts: accounts(u.id, 'commission'),
       requests: db.prepare('SELECT * FROM payment_requests WHERE user_id=? ORDER BY id DESC LIMIT 100').all(u.id).map(pub)
     });
   });
@@ -197,7 +207,7 @@ CREATE TABLE IF NOT EXISTS ref_bettors(user_id INTEGER NOT NULL,bucket INTEGER N
     { const b = app.locals.wdBlock(req.user.id, true); if (b) fail(b, 403); }
     const c = config(), amount = req.body.amount, u = user(req.user.id);
     if (!Number.isInteger(amount) || amount < c.cwd_min || amount > c.cwd_max) fail('A commission withdrawal must be between ' + c.cwd_min.toLocaleString('en-US') + ' and ' + c.cwd_max.toLocaleString('en-US') + ' VC.');
-    const acc = payoutAccount(req, u);
+    const acc = payoutAccount(req, u, 'commission');
     if (usedToday(u.id, true) >= c.cwd_daily) fail('You can make ' + c.cwd_daily + ' commission withdrawals per day and have used them all today. Try again tomorrow (Pakistan time).', 409);
     if (amount > u.commission) fail('Your commission balance is ' + u.commission.toLocaleString('en-US') + ' VC.', 409);
     if (!db.prepare('UPDATE users SET commission=commission-? WHERE id=? AND commission>=?').run(amount, u.id, amount).changes) fail('Commission changed. Try again.', 409);
@@ -287,7 +297,7 @@ CREATE TABLE IF NOT EXISTS ref_bettors(user_id INTEGER NOT NULL,bucket INTEGER N
       total: members.length, valid: members.filter(m => m.dep_total >= c.ref_min_dep).length, activeNow: members.filter(m => m.last && m.last >= t0).length,
       hours: db.prepare('SELECT bucket,bet_sum bet,bettors,commission,com2 FROM ref_hourly WHERE user_id=? ORDER BY bucket DESC LIMIT 72').all(u.id),
       days, ranking: rank, myToday: todayRow.com,
-      limits: limitsOf(u.id, c), accounts: accounts(u.id), hasTx: !!u.has_tx,
+      limits: limitsOf(u.id, c), accounts: accounts(u.id, 'commission'), hasTx: !!u.has_tx,
       block: app.locals.wdBlock ? app.locals.wdBlock(u.id, true) : '',
       seller: (() => { try { return !!db.prepare('SELECT 1 FROM sellers WHERE user_id=?').get(u.id); } catch { return false; } })(),
       requests: db.prepare("SELECT * FROM payment_requests WHERE user_id=? AND source='commission' ORDER BY id DESC LIMIT 40").all(u.id).map(pub)
@@ -391,17 +401,17 @@ CREATE TABLE IF NOT EXISTS ref_bettors(user_id INTEGER NOT NULL,bucket INTEGER N
   }));
 
   /* ---------- download pages (web visitors can install the Android app) ---------- */
-  const APK = path.join(__dirname, 'downloads', 'Velvet-Royale.apk'); let apkInfo = null;
-  const apk = () => { try { const st = fs.statSync(APK); if (!apkInfo || apkInfo.m !== st.mtimeMs) apkInfo = { m: st.mtimeMs, size: st.size, sha: crypto.createHash('sha256').update(fs.readFileSync(APK)).digest('hex') }; return apkInfo; } catch { return null; } };
+  const APK_NEW = path.join(__dirname, 'downloads', 'Sitara-Royale.apk'), APK_OLD = path.join(__dirname, 'downloads', 'Velvet-Royale.apk'); const APK_P = () => fs.existsSync(APK_NEW) ? APK_NEW : APK_OLD; let apkInfo = null;
+  const apk = () => { try { const st = fs.statSync(APK_P()); if (!apkInfo || apkInfo.m !== st.mtimeMs) apkInfo = { m: st.mtimeMs, size: st.size, sha: crypto.createHash('sha256').update(fs.readFileSync(APK_P())).digest('hex') }; return apkInfo; } catch { return null; } };
   app.get('/app.apk', (req, res) => {
     if (!apk()) return res.status(404).type('text').send('The Android app has not been uploaded to this server yet.');
-    res.set({ 'Content-Type': 'application/vnd.android.package-archive', 'Content-Disposition': 'attachment; filename="Velvet-Royale.apk"', 'Cache-Control': 'no-cache' });
-    res.sendFile(APK);
+    res.set({ 'Content-Type': 'application/vnd.android.package-archive', 'Content-Disposition': 'attachment; filename="Sitara-Royale.apk"', 'Cache-Control': 'no-cache' });
+    res.sendFile(APK_P());
   });
   app.get('/download', (req, res) => {
     let html; try { html = fs.readFileSync(path.join(__dirname, 'public', 'download.html'), 'utf8'); } catch { return res.status(404).end(); }
     const i = apk(), ref = /^\d{4,9}$/.test(String(req.query.ref || '')) ? String(req.query.ref) : '';
-    html = html.replace('{{APK}}', i ? '<a class="dl-btn" href="/app.apk" download>⬇ DOWNLOAD ANDROID APP<small>' + (i.size / 1048576).toFixed(1) + ' MB · APK</small></a>' : '<p class="dl-note">The Android app is not uploaded yet. You can still play in your browser.</p>')
+    html = html.replace('{{APK}}', i ? '<a class="dl-btn" href="/app.apk" download>⬇ DOWNLOAD ANDROID APP<small>' + (i.size / 1048576).toFixed(1) + ' MB · APK</small></a>' : '<p class="dl-note">The Android app is not uploaded yet. </p>')
       .replace('{{SHA}}', i ? 'SHA-256 ' + i.sha : '').replace('{{PLAY}}', '/' + (ref ? '?ref=' + ref : ''))
       .replace('{{REF}}', ref ? '<div class="dl-ref">🎁 Invited by player ID <b>' + ref + '</b>. Enter this ID as the referral code when you create your account.</div>' : '');
     res.set({ 'Cache-Control': 'no-cache', 'Content-Type': 'text/html; charset=utf-8' }).send(html);

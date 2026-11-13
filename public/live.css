@@ -1,4 +1,4 @@
-/* Velvet Royale — live tables (landscape). The stage is a fixed 880×400 design scaled to fit the screen. */
+/* Sitara Royale — live tables (landscape). The stage is a fixed 880×400 design scaled to fit the screen. */
 #table-screen{position:fixed;inset:0;z-index:50;background:#06030d;overflow:hidden;touch-action:manipulation}
 #table-screen .ts-fit{position:absolute;inset:0}
 #ts-stage{position:absolute;left:50%;top:50%;width:880px;height:400px;margin:-200px 0 0 -440px;transform:scale(var(--s,1));transform-origin:50% 50%;overflow:hidden;border-radius:10px;background:#12082a;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#f6f0ff}

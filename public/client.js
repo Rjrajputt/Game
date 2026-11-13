@@ -1,6 +1,6 @@
 'use strict';
 try{window.VelvetNative?.orientation('free')}catch{}
-/* Velvet Royale — core: API, wallet, lobby, navigation. Game logic lives in slots.js, cards.js, arcade.js */
+/* Sitara Royale — core: API, wallet, lobby, navigation. Game logic lives in slots.js, cards.js, arcade.js */
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -16,7 +16,7 @@ const META=[
  {id:'roulette',name:'Royal Roulette',cat:'live',live:true,sub:'Shared table · 38 pockets',img:'tile-roulette',badge:'LIVE'},
  {id:'dragontiger',name:'Dragon vs Tiger',cat:'cards',live:true,sub:'One card each · Shared table',img:'tile-dragontiger',badge:'LIVE'},
  {id:'updown',name:'7 Up Down',cat:'live',live:true,sub:'Two dice · Shared table',img:'tile-updown',badge:'LIVE'},
- {id:'blackjack',name:'Velvet Blackjack',cat:'cards',live:true,sub:'4 seats · Live dealer',img:'tile-blackjack',badge:'LIVE'},
+ {id:'blackjack',name:'Sitara Blackjack',cat:'cards',live:true,sub:'4 seats · Live dealer',img:'tile-blackjack',badge:'LIVE'},
  {id:'trio',name:'Trio Royale',cat:'cards',live:true,sub:'4 seats · Blind raise slider',img:'tile-trio',badge:'LIVE'}
 ];
 const CATNAME={all:'All games',slots:'Slots',cards:'Card room',live:'Live tables',arcade:'Arcade'};
@@ -162,11 +162,11 @@ const BANNERS=[
  {img:'banner-roulette',eyebrow:'LIVE TABLE',title:'Royal Roulette',text:'One shared wheel · 38 pockets',game:'roulette',cta:'JOIN TABLE'},
  {img:'banner-dragontiger',eyebrow:'LIVE TABLE',title:'Dragon vs Tiger',text:'One card each · Pick the winner',game:'dragontiger',cta:'JOIN TABLE'},
  {img:'banner-updown',eyebrow:'LIVE TABLE',title:'7 Up Down',text:'Two dice · Up, down or lucky seven',game:'updown',cta:'JOIN TABLE'},
- {img:'banner-blackjack',eyebrow:'LIVE CARDS',title:'Velvet Blackjack',text:'4 seats · Beat the dealer to 21',game:'blackjack',cta:'TAKE A SEAT'},
+ {img:'banner-blackjack',eyebrow:'LIVE CARDS',title:'Sitara Blackjack',text:'4 seats · Beat the dealer to 21',game:'blackjack',cta:'TAKE A SEAT'},
  {img:'banner-trio',eyebrow:'LIVE CARDS',title:'Trio Royale',text:'4 seats · Blind raise slider',game:'trio',cta:'TAKE A SEAT'}
 ];
 const RIBBON={slots:'SLOT',cards:'CARDS',live:'LIVE',arcade:'ARCADE'};
-const tileHTML=g=>`<button class="tile3" data-open="${g.id}" aria-label="Play ${esc(g.name)}"><span class="t3-img"><img src="/art/s/${g.img}.jpg?w=240" alt="" loading="lazy" decoding="async">${g.badge?`<em class="t3-badge ${g.badge.toLowerCase()}">${g.badge}</em>`:''}<span class="t3-rib">${RIBBON[g.live&&g.cat==='live'?'live':g.cat]}</span></span><b>${esc(g.name)}</b><small class="t3-st">Velvet Studios</small></button>`;
+const tileHTML=g=>`<button class="tile3" data-open="${g.id}" aria-label="Play ${esc(g.name)}"><span class="t3-img"><img src="/art/s/${g.img}.jpg?w=240" alt="" loading="lazy" decoding="async">${g.badge?`<em class="t3-badge ${g.badge.toLowerCase()}">${g.badge}</em>`:''}<span class="t3-rib">${RIBBON[g.live&&g.cat==='live'?'live':g.cat]}</span></span><b>${esc(g.name)}</b><small class="t3-st">Sitara Studios</small></button>`;
 function renderLobby(filter='all'){
   const list=META.filter(g=>filter==='all'||g.cat===filter||(filter==='live'&&g.live));
   $('#section-name').textContent=CATNAME[filter];$('#section-count').textContent=list.length+(list.length===1?' game':' games');

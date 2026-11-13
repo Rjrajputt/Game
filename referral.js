@@ -48,7 +48,7 @@ CREATE TABLE IF NOT EXISTS sms_throttle(k TEXT PRIMARY KEY,sends INTEGER NOT NUL
   /* ---------- sending ---------- */
   const provider = () => getSet('sms_provider', 'admin');
   const dec = v => { try { return v ? safe().decrypt(v) : ''; } catch { return ''; } };
-  const smsText = c => 'Velvet Royale code: ' + c + '. Valid for 10 minutes. Do not share it with anyone.';
+  const smsText = c => 'Sitara Royale code: ' + c + '. Valid for 10 minutes. Do not share it with anyone.';
   const fill = (t, to, text, enc = x => x) => String(t).replace(/\{to\}/g, enc(to)).replace(/\{plain_to\}/g, enc(String(to).replace(/^\+/, ''))).replace(/\{text\}/g, enc(text));
   async function sendSms(to, text) {
     const p = provider();
@@ -156,7 +156,7 @@ CREATE TABLE IF NOT EXISTS sms_throttle(k TEXT PRIMARY KEY,sends INTEGER NOT NUL
   app.post('/api/admin/sms/test', auth, admin, authLimit, asyncRoute(async (req, res) => {
     const to = phoneNumber(String(req.body.to || '')); if (!to) fail('Enter a valid number.');
     if (provider() === 'admin') fail('Pick and save a real SMS service first.');
-    try { await sendSms(to, 'Velvet Royale test message.'); } catch (e) { fail('Sending failed: ' + e.message, 502); }
+    try { await sendSms(to, 'Sitara Royale test message.'); } catch (e) { fail('Sending failed: ' + e.message, 502); }
     res.json({ ok: true });
   }));
 

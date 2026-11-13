@@ -1,4 +1,4 @@
-VELVET ROYALE — HOSTING NEXT STEP
+SITARA ROYALE — HOSTING NEXT STEP
 
 Your screenshot shows:
 Bot Hosting → Discord - JS Bot (Node.JS)

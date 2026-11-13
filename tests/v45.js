@@ -3,7 +3,7 @@
    withdrawal holds / freezes / pause, new default limits. Run: node tests/v45.js */
 const assert=require('node:assert/strict'),fs=require('fs'),path=require('path'),{spawn,spawnSync}=require('child_process'),{randomUUID}=require('crypto'),Database=require('better-sqlite3');
 const root=path.resolve(__dirname,'..'),file=path.join(root,'.cache','v45.sqlite');fs.mkdirSync(path.dirname(file),{recursive:true});for(const x of [file,file+'-wal',file+'-shm'])try{fs.unlinkSync(x)}catch{}
-const PORT=3145,env={...process.env,PORT:String(PORT),TRUST_PROXY:'0',NODE_ENV:'test',SIGNUP_BONUS:'200000',ALLOW_PHONE_SIGNUP:'1',REQUIRE_DEPOSIT:'0',DB_PATH:file,API_RATE_LIMIT:'100000',NO_BACKUP:'1'};
+const PORT=3145,env={...process.env,PORT:String(PORT),TRUST_PROXY:'0',NODE_ENV:'test',ALLOW_BROWSER:'1',SIGNUP_BONUS:'200000',ALLOW_PHONE_SIGNUP:'1',REQUIRE_DEPOSIT:'0',DB_PATH:file,API_RATE_LIMIT:'100000',NO_BACKUP:'1'};
 assert.equal(spawnSync(process.execPath,['manage.js','admin','+923000000001','TestAdminPassword_42!'],{cwd:root,env,encoding:'utf8'}).status,0);
 const cookies={};let checks=0;const ok=(v,m)=>{assert(v,m);checks++};
 async function api(p,body,who='a',key=randomUUID()){const r=await fetch('http://127.0.0.1:'+PORT+p,{method:body?'POST':'GET',headers:{...(cookies[who]?{Cookie:cookies[who]}:{}),...(body?{'Content-Type':'application/json','X-Velvet-Client':'pilot','X-Request-ID':key}:{})},body:body?JSON.stringify(body):undefined});const sc=r.headers.get('set-cookie');if(sc)cookies[who]=sc.split(';')[0];let j={};try{j=await r.json()}catch{}return {status:r.status,...j}}
@@ -63,7 +63,7 @@ let server,db;
     /* withdraw with hold */
     db.prepare('UPDATE users SET commission=5000 WHERE id=?').run(A.id);
     d=await api('/api/txpw/set',{login:PW,password:'TxPass_123'},'a');ok(d.status===200,'tx password');
-    d=await api('/api/accounts/add',{method:'easypaisa',title:'Player A',number:'03001234567',cnic:'3520112345671',txpw:'TxPass_123'},'a');ok(d.status===200,'link account '+JSON.stringify(d).slice(0,120));
+    d=await api('/api/accounts/add',{scope:'commission',method:'easypaisa',title:'Player A',number:'03001234567',cnic:'3520112345671',txpw:'TxPass_123'},'a');ok(d.status===200,'link account '+JSON.stringify(d).slice(0,120));
     const accId=d.accounts[0].id;
     d=await api('/api/agent/withdraw',{amount:500,accountId:accId,txpw:'TxPass_123'},'a');ok(d.status===400,'commission minimum is 1000');
     d=await api('/api/agent/withdraw',{amount:20000,accountId:accId,txpw:'TxPass_123'},'a');ok(d.status===400,'commission max 10000 per request');

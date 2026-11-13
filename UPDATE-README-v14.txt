@@ -1,4 +1,4 @@
-VELVET ROYALE - UPDATE v14   (landscape lobby, 8 new games, Refer & Earn, APK v8)
+SITARA ROYALE - UPDATE v14   (landscape lobby, 8 new games, Refer & Earn, APK v8)
 ===================================================================================
 
 WHAT IS NEW

@@ -1,5 +1,5 @@
 'use strict';
-/* Velvet Royale — live tables (landscape): roulette, dragon vs tiger, 7 up down, blackjack, trio royale.
+/* Sitara Royale — live tables (landscape): roulette, dragon vs tiger, 7 up down, blackjack, trio royale.
    The server owns every round, card, die and payout. This file only draws the shared table and sends your chips and choices. */
 const Live=(()=>{
 const W=880,H=400,CHIPS=[10,20,50,100,500,1000,5000,10000];
@@ -8,7 +8,7 @@ const WHEEL=['0','28','9','26','30','11','7','20','32','17','5','22','34','15','
 const REDS=new Set([1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36]);
 const pocketColor=p=>p==='0'||p==='00'?'green':REDS.has(+p)?'red':'black';
 const REVEAL={roulette:6750,dragontiger:3650,updown:3150};
-const TITLES={roulette:'Royal Roulette',dragontiger:'Dragon vs Tiger',updown:'7 Up Down',blackjack:'Velvet Blackjack',trio:'Trio Royale'};
+const TITLES={roulette:'Royal Roulette',dragontiger:'Dragon vs Tiger',updown:'7 Up Down',blackjack:'Sitara Blackjack',trio:'Trio Royale'};
 const SEATPOS=[[150,186],[330,216],[550,216],[730,186]];
 const fmtc=n=>n>=1000?(n%1000?+(n/1000).toFixed(1):n/1000)+'K':String(n);
 const denom=v=>[...CHIPS].reverse().find(c=>c<=v)||10;

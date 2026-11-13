@@ -7,7 +7,7 @@ cd "$(dirname "$0")"
 : "${KEY_ALIAS:?Set KEY_ALIAS}"
 : "${KEYSTORE_PASSWORD:?Set KEYSTORE_PASSWORD}"
 KEY_PASSWORD="${KEY_PASSWORD:-$KEYSTORE_PASSWORD}"
-OUTPUT="${OUTPUT:-$PWD/Velvet-Royale-Pilot.apk}"
+OUTPUT="${OUTPUT:-$PWD/Sitara-Royale.apk}"
 mkdir -p build/classes build/dex
 "$BUILD_TOOLS/aapt2" compile --dir res -o build/resources.zip
 "$BUILD_TOOLS/aapt2" link -o build/unsigned.apk -I "$ANDROID_JAR" --manifest AndroidManifest.xml -A assets build/resources.zip

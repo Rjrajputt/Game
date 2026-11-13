@@ -3,7 +3,7 @@
 const {spawn,execFileSync}=require('child_process'),path=require('path'),fs=require('fs'),crypto=require('crypto');
 const root=path.join(__dirname,'..'),DB='/tmp/wipe-test.sqlite',PORT=3120,B='http://localhost:'+PORT;
 for(const s of ['','-wal','-shm'])try{fs.unlinkSync(DB+s)}catch{}
-const env={...process.env,DB_PATH:DB,PORT:String(PORT),TRUST_PROXY:'1',SIGNUP_BONUS:'2000',TABLE_SPEED:'4',REQUIRE_DEPOSIT:'0'};
+const env={...process.env,DB_PATH:DB,PORT:String(PORT),TRUST_PROXY:'1',SIGNUP_BONUS:'2000',TABLE_SPEED:'4',REQUIRE_DEPOSIT:'0',ALLOW_BROWSER:'1'};
 let n=0;const ok=(c,m)=>{if(!c){console.error('FAIL: '+m);process.exitCode=1;throw new Error(m)}n++};
 const jar={};
 async function api(p,body,who='x',method){const h={'Content-Type':'application/json','X-Velvet-Client':'pilot',Origin:B,'X-Request-ID':crypto.randomUUID(),'X-Forwarded-For':'10.9.'+(who.length%200)+'.'+(Math.abs([...who].reduce((a,c)=>a+c.charCodeAt(0),0))%250)};if(jar[who])h.Cookie=jar[who];

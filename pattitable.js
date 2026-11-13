@@ -1,5 +1,5 @@
 'use strict';
-/* Velvet Royale — Teen Patti table (Teen Patti Classic, Muflis Patti, Joker Patti).
+/* Sitara Royale — Teen Patti table (Teen Patti Classic, Muflis Patti, Joker Patti).
    A real table game: up to 5 seats, a boot (ante) from every player, blind / seen play, chaal (call), raise, pack (fold),
    side show and show. Real players sit together; house bots (clearly labelled BOT, with names) fill the empty seats only while
    there are fewer than 4 real players. Bots only know their own cards. Everything is server-authoritative:

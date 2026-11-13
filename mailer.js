@@ -68,7 +68,7 @@ async function brevoSend({ key, from, fromName, to, subject, text }) {
 }
 
 module.exports = function createMailer({ getSet, decrypt }) {
-  const cfg = () => ({ provider: getSet('mail_provider', ''), from: getSet('mail_from', ''), name: getSet('mail_name', '') || 'Velvet Royale', key: decrypt(getSet('mail_key', '')) });
+  const cfg = () => ({ provider: getSet('mail_provider', ''), from: getSet('mail_from', ''), name: (getSet('mail_name', '') || '').replace(/^Velvet Royale$/i, 'Sitara Royale') || 'Sitara Royale', key: decrypt(getSet('mail_key', '')) });
   const configured = () => { const c = cfg(); return !!(['brevo', 'gmail'].includes(c.provider) && c.from && c.key); };
   async function send(to, subject, text) {
     const c = cfg(); if (!configured()) throw new Error('E-mail sending is not set up.');

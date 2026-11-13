@@ -117,11 +117,12 @@ function wireWallet(){
 /* ---------- Bank accounts ---------- */
 let newMethod='easypaisa';
 const holdLeft=a=>{const h=(W.config.hold_hours||0)*3600000,left=a.created+h-Date.now();return h&&left>0?`<small class="bk-hold">⏳ Ready for withdrawals in ${left>3600000?Math.ceil(left/3600000)+' h':Math.ceil(left/60000)+' min'}</small>`:''};
-PAGES.bank=async sc=>{
-  await loadMe();await loadWallet();const acc=W.accounts;
-  paint(sc,frame('Bank Accounts','EASYPAISA · JAZZCASH · BANK',`
+PAGES.bank=async (sc,arg)=>{
+  const scope=arg==='commission'?'commission':'game';
+  await loadMe();await loadWallet();const acc=scope==='commission'?(W.cAccounts||[]):W.accounts;
+  paint(sc,frame(scope==='commission'?'Commission Accounts':'Bank Accounts',scope==='commission'?'FOR COMMISSION WITHDRAWALS ONLY':'EASYPAISA · JAZZCASH · BANK',`
   <section class="ac-card"><h3>LINKED ACCOUNTS (${acc.length}/3)</h3>
-    ${acc.length?`<div class="acc-list">${acc.map(a=>`<div class="acc-card static"><i>${a.method==='bank'?'🏦':'📱'}</i><span><b>${METHOD[a.method]}${a.bank?' · '+esc(a.bank):''}</b><small>${esc(a.title)} · ${esc(a.number)}</small></span><button class="wl-cancel" data-del="${a.id}">REQUEST REMOVAL</button></div>`).join('')}</div>`:'<p class="muted">No account linked yet. Withdrawals are paid only to a linked account.</p>'}
+    ${acc.length?`<div class="acc-list">${acc.map(a=>`<div class="acc-card static"><i>${a.method==='bank'?'🏦':'📱'}</i><span><b>${METHOD[a.method]}${a.bank?' · '+esc(a.bank):''}</b><small>${esc(a.title)} · ${esc(a.number)}</small></span><button class="wl-cancel" data-del="${a.id}">REQUEST REMOVAL</button></div>`).join('')}</div>`:(scope==='commission'?'<p class="muted">No commission account linked yet. Commission withdrawals are paid only to an account linked here. These accounts are separate from your game withdrawal accounts.</p>':'<p class="muted">No account linked yet. Withdrawals are paid only to a linked account. Commission withdrawals use their own accounts (Refer &amp; Earn → Withdraw).</p>')}
     ${acc.length?'<p class="muted small">For your safety only Support can remove a linked account (ID check). Tap REQUEST REMOVAL.</p>':''}
   </section>
   ${window.SAFE&&window.SAFE.configured&&!window.SAFE.verified?`<section class="ac-card"><h3>VERIFY YOUR EMAIL FIRST</h3><p class="muted">To link a payout account and withdraw, verify your email with a 6-digit code. It is free and takes a minute.</p><button class="btn-gold wide" id="bk-verify">VERIFY EMAIL</button></section>`:acc.length>=3?`<section class="ac-card"><p class="muted">You have linked the maximum of 3 accounts. Remove one to add another.</p></section>`
@@ -137,7 +138,7 @@ PAGES.bank=async sc=>{
   $$('[data-m]').forEach(b=>b.onclick=()=>{newMethod=b.dataset.m;render()});
   $$('[data-del]').forEach(b=>b.onclick=async()=>{sfx.click();b.disabled=true;try{const r=await api('/api/support/open',{category:'remove_account'},crypto.randomUUID());go('chat',r.id)}catch(e){toast(e.message);b.disabled=false}});
   if($('#ac-form'))$('#ac-form').onsubmit=async e=>{e.preventDefault();const err=$('#ac-err');err.textContent='';const b=$('#ac-go');b.disabled=true;
-    try{const body={method:newMethod,title:$('#ac-title').value.trim(),number:$('#ac-num').value,cnic:$('#ac-cnic').value};if(newMethod==='bank')body.bank=$('#ac-bank').value.trim();
+    try{const body={scope,method:newMethod,title:$('#ac-title').value.trim(),number:$('#ac-num').value,cnic:$('#ac-cnic').value};if(newMethod==='bank')body.bank=$('#ac-bank').value.trim();
       await api('/api/accounts/add',body,crypto.randomUUID());toast('Account linked');render()}catch(x){err.textContent=x.message;b.disabled=false}};
 };
 
@@ -199,9 +200,9 @@ const hourLabel=b=>{const d=new Date(b);return d.toLocaleDateString(undefined,{d
 const money=n=>'Rs '+fmt(Math.round(n));
 const pct=v=>(Math.round(v*100)/100)+'%';
 const tplText=(A,i)=>{const url=inviteUrl(A);return [
-  `Join me on Velvet Royale.\nInvite code: ${A.code}\n${url}`,
-  `Velvet Royale: card, slot and arcade games with virtual coins.\nSign up with my invite code ${A.code}:\n${url}\n18+ only. Play responsibly.`,
-  `Join Velvet Royale: ${url}`][i]};
+  `Join me on Sitara Royale.\nInvite code: ${A.code}\n${url}`,
+  `Sitara Royale: card, slot and arcade games with virtual coins.\nSign up with my invite code ${A.code}:\n${url}\n18+ only. Play responsibly.`,
+  `Join Sitara Royale: ${url}`][i]};
 /* open an outside address (WhatsApp, Facebook, a browser). The newest app opens it in the phone's own browser; older builds fall back to the share sheet */
 window.openExternal=(url,fallbackText)=>{
   try{if(window.VelvetNative&&VelvetNative.openUrl){VelvetNative.openUrl(url);return true}}catch{}
@@ -245,7 +246,7 @@ function rfMembers(A){
   if(rfMem==='players'){const L=A.members.filter(F);tbl=`<div class="rf2-tbl"><div class="tr th c5"><span>Uid</span><span>Phone No</span><span>Status</span><span>Invitation Time</span><span>Last Online</span></div><div class="tb">${L.length?L.map(m=>`<div class="tr c5"><span>${m.uid}</span><span>${esc(m.phone)||'—'}</span><span class="${m.active?'ok':'off'}">${m.active?'Active':'Not Active'}${m.valid?' ✓':''}</span><span>${day(m.joined)}</span><span>${day(m.last)}</span></div>`).join(''):'<p class="rf2-empty">No players yet. Share your link to invite friends.</p>'}</div></div>`}
   else{const L=A.agents.filter(F);tbl=`<div class="rf2-tbl"><div class="tr th c6"><span>Phone No</span><span>Code</span><span>Today Players</span><span>Total Players</span><span>Today Recharge</span><span>Total Recharge</span></div><div class="tb">${L.length?L.map(m=>`<div class="tr c6"><span>${esc(m.phone)||'—'}</span><span>${m.uid}</span><span>${m.today}</span><span>${m.total}</span><span>${money(m.rechargeToday)}</span><span>${money(m.recharge)}</span></div>`).join(''):'<p class="rf2-empty">None of your players has invited friends yet. Those are your Level 2 players.</p>'}</div></div>`}
   return rfBan(GFX.people,'My Team',`Total ${A.total} · valid ${A.valid} · active today ${A.activeNow}`)+tabs+tbl}
-function rfTemplates(A){const url=inviteUrl(A);return `${rfBan(GFX.mega,'Invite Messages','Copy one, then share it')}<div class="rf2-tpl"><div class="rf2-phone"><div class="rf-card"><b>VELVET ROYALE</b><span>36 virtual-coin games</span><em>Invite code ${A.code}</em></div><p>${esc(tplText(A,rfTpl))}</p></div>
+function rfTemplates(A){const url=inviteUrl(A);return `${rfBan(GFX.mega,'Invite Messages','Copy one, then share it')}<div class="rf2-tpl"><div class="rf2-phone"><div class="rf-card"><b>SITARA ROYALE</b><span>36 virtual-coin games</span><em>Invite code ${A.code}</em></div><p>${esc(tplText(A,rfTpl))}</p></div>
   <div class="rf2-tplr"><div class="rf2-mtabs">${['Friendly','Detailed','Short'].map((n,i)=>`<button data-rftpl="${i}" class="${i===rfTpl?'on':''}">${n}</button>`).join('')}</div>
   <div class="rf2-link"><span>Link:</span><b id="ag-link">${esc(url)}</b><button id="rf-copy">Copy</button></div><button class="rf2-big" id="ag-copy">⧉ COPY MESSAGE</button>${shareBar(A)}
   <p class="rf2-note">Honest invitations only: no fake winnings or earnings claims. 18+ only.</p></div></div>`}
@@ -279,7 +280,7 @@ async function frameRefer(sc,A){
   if($('#ag-link'))$('#ag-link').onclick=()=>copyText(url,'Invite link copied');
   if($('#ag-copy'))$('#ag-copy').onclick=()=>copyText(text,'Invite message copied');
   $$('[data-sh]').forEach(b=>b.onclick=async()=>{const k=b.dataset.sh,t=encodeURIComponent(text);
-    if(k==='more'){if(window.VelvetNative?.share){try{VelvetNative.share(text);return}catch{}}if(navigator.share){try{await navigator.share({title:'Velvet Royale',text,url});return}catch(e){if(e.name==='AbortError')return}}copyText(text,'Invite message copied');return}
+    if(k==='more'){if(window.VelvetNative?.share){try{VelvetNative.share(text);return}catch{}}if(navigator.share){try{await navigator.share({title:'Sitara Royale',text,url});return}catch(e){if(e.name==='AbortError')return}}copyText(text,'Invite message copied');return}
     const u=k==='wa'?'https://wa.me/?text='+t:k==='fb'?'https://www.facebook.com/sharer/sharer.php?u='+encodeURIComponent(url):'https://t.me/share/url?url='+encodeURIComponent(url)+'&text='+t;
     if(!openExternal(u,text))copyText(text,'Invite message copied')});
   window.rfStoreWire&&window.rfStoreWire(A,re);
@@ -305,9 +306,9 @@ PAGES.cwd=async sc=>{
 </div>`,{right:'<button class="rf2-wd ghost" id="rf-rec2">records</button>'}));
   $('#rf-rec2').onclick=()=>go('records','commission');
   if($('#rf-amt'))$('#rf-amt').oninput=e=>{rfAmt=Number(String(e.target.value).replace(/\D/g,''))||0};
-  $('#rf-pick').onclick=()=>{if(!accs.length){go('bank');return}acctSheet(accs,id=>{rfAcc=id;render()},()=>go('bank'))};
+  $('#rf-pick').onclick=()=>{if(!accs.length){go('bank','commission');return}acctSheet(accs,id=>{rfAcc=id;render()},()=>go('bank','commission'))};
   if($('#rf-go'))$('#rf-go').onclick=async e=>{const err=$('#rf-err');err.textContent='';
-    if(!rfAcc){toast('Link a payout account first.');go('bank');return}
+    if(!rfAcc){toast('Link a commission payout account first.');go('bank','commission');return}
     if(!rfAmt||rfAmt<L.min||rfAmt>L.max){err.textContent='Enter an amount from '+fmt(L.min)+' to '+fmt(L.max)+' VC.';return}
     if(rfAmt>A.stored){err.textContent='Your commission balance is '+fmt(A.stored)+' VC.';return}
     const b=e.currentTarget;b.disabled=true;
@@ -367,7 +368,7 @@ function pnl(d){
 
 /* ---------- side drawer ---------- */
 function drawer(){let d=$('#drawer');if(!d){d=document.createElement('div');d.id='drawer';d.className='drawer hidden';
-  d.innerHTML=`<div class="dr-bg"></div><aside class="dr-panel"><div class="dr-head"><span class="brand-mark">V</span><div><b>VELVET ROYALE</b><small id="dr-who"></small></div></div><nav id="dr-nav"></nav></aside>`;$('#app').appendChild(d);d.querySelector('.dr-bg').onclick=closeDrawer}return d}
+  d.innerHTML=`<div class="dr-bg"></div><aside class="dr-panel"><div class="dr-head"><span class="brand-mark">★</span><div><b>SITARA ROYALE</b><small id="dr-who"></small></div></div><nav id="dr-nav"></nav></aside>`;$('#app').appendChild(d);d.querySelector('.dr-bg').onclick=closeDrawer}return d}
 function openDrawer(){
   if(!me||me.role!=='player')return;const d=drawer();
   const items=[['🏦','Bank Accounts',()=>go('bank')],['🏅','Leaderboard',()=>go('board')],['🔒','Security',()=>go('security')],['⚙️','Settings',()=>window.openSettings&&openSettings()],['❓','How To Play',()=>help()],...(native?[]:[['📲','Download App',()=>{location.href='/app.apk'}]]),['🚪','Sign Out',()=>logout()]];
@@ -447,7 +448,7 @@ PAGES.verify=async sc=>{
     <div class="form-error" id="vf-err" role="alert"></div>
     <button class="btn-gold wide" id="vf-go">VERIFY</button>
     <button class="btn-outline wide sp-gap" id="vf-send" type="button"></button>
-    <p class="muted small">The email comes from Velvet Royale and can take up to a minute. Look in the <b>Spam / Junk</b> folder too. The code works for 15 minutes. Wrong email? Contact Customer Support.</p></section>`));
+    <p class="muted small">The email comes from Sitara Royale and can take up to a minute. Look in the <b>Spam / Junk</b> folder too. The code works for 15 minutes. Wrong email? Contact Customer Support.</p></section>`));
   const paintMsg=()=>{const m=$('#vf-msg'),b=$('#vf-send');if(!m||!b)return false;
     m.innerHTML=sent?`We sent a 6-digit code to <b>${esc(s.email||'your email')}</b>. Type it below.`:`Tap <b>SEND CODE</b> and we will email a 6-digit code to <b>${esc(s.email||'your email')}</b>.`;
     b.disabled=left>0;b.textContent=left>0?`RESEND IN ${left}s`:(sent?'SEND A NEW CODE':'SEND CODE');return true};
@@ -614,7 +615,7 @@ PAGES.trust=async(sc,arg)=>{
   }else{
     body=`<div class="ac-card tr-txt"><h3>NEED HELP?</h3><p>Our support team handles deposits, withdrawals, account problems and questions about a round. Please include the round ID if you are asking about a game result.</p><button class="btn-gold wide" id="tr-sup">OPEN CUSTOMER SUPPORT</button></div>`;
   }
-  paint(sc,frame('Fair Play & Trust','Velvet Studios',`<div class="rec-chips tr-tabs">${tabs.map(t=>`<button data-trt="${t[0]}" class="${t[0]===trTab?'on':''}">${t[1]}</button>`).join('')}</div>${body}`));
+  paint(sc,frame('Fair Play & Trust','Sitara Studios',`<div class="rec-chips tr-tabs">${tabs.map(t=>`<button data-trt="${t[0]}" class="${t[0]===trTab?'on':''}">${t[1]}</button>`).join('')}</div>${body}`));
   $$('[data-trt]').forEach(b=>b.onclick=()=>{trTab=b.dataset.trt;sfx.click();render()});
   const sg=$('#tr-game');if(sg)sg.onchange=()=>{trGame=sg.value;render()};
   const su=$('#tr-sup');if(su)su.onclick=()=>go('support');

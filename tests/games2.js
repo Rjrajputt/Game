@@ -54,7 +54,7 @@ ok(bad('keno',B,{picks:[]})&&bad('keno',B,{picks:[1,1]})&&bad('keno',B,{picks:[0
 
 /* ---------- 4. HTTP: real server ---------- */
 const root=path.resolve(__dirname,'..'),file=path.join(root,'.cache','games2.sqlite');fs.mkdirSync(path.dirname(file),{recursive:true});for(const x of [file,file+'-wal',file+'-shm'])try{fs.unlinkSync(x)}catch{}
-const env={...process.env,PORT:'3102',TRUST_PROXY:'0',NODE_ENV:'test',SIGNUP_BONUS:'200000',ALLOW_PHONE_SIGNUP:'1',DB_PATH:file};
+const env={...process.env,PORT:'3102',TRUST_PROXY:'0',NODE_ENV:'test',ALLOW_BROWSER:'1',SIGNUP_BONUS:'200000',ALLOW_PHONE_SIGNUP:'1',DB_PATH:file};
 let cookie='',server;
 async function api(p,body,key=randomUUID()){const r=await fetch('http://127.0.0.1:3102'+p,{method:body?'POST':'GET',headers:{...(cookie?{Cookie:cookie}:{}),...(body?{'Content-Type':'application/json','X-Velvet-Client':'pilot','X-Request-ID':key}:{}),Origin:'http://127.0.0.1:3102'},body:body?JSON.stringify(body):undefined});const sc=r.headers.get('set-cookie');if(sc)cookie=sc.split(';')[0];let j={};try{j=await r.json()}catch{}j.status=r.status;return j}
 (async()=>{

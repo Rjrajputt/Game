@@ -118,7 +118,7 @@ CREATE TABLE IF NOT EXISTS support_files(id TEXT PRIMARY KEY,user_id INTEGER NOT
     const u = user(id); if (!u) return null;
     const s = app.locals.safety;
     return { id: u.id, uid: u.uid, phone: u.phone, name: u.name || '', balance: u.balance, level: u.level, verified: !!u.verified, suspended: !!u.suspended, hasTx: !!u.has_tx, cnic: s.cnicOf(u.id), created: u.created,
-      accounts: db.prepare('SELECT id,method,title,number,bank,created FROM payment_accounts WHERE user_id=? ORDER BY id').all(u.id) };
+      accounts: db.prepare('SELECT id,method,title,number,bank,created,scope FROM payment_accounts WHERE user_id=? ORDER BY scope,id').all(u.id) };
   };
   app.get('/api/admin/support', auth, admin, (req, res) => {
     const st = req.query.status === 'all' ? null : req.query.status === 'resolved' ? 'resolved' : 'open';

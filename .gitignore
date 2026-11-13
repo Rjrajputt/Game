@@ -12,3 +12,4 @@ android/build/
 *.apk
 *.idsig
 tests/screenshots/
+app-key.txt

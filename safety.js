@@ -38,7 +38,8 @@ CREATE INDEX IF NOT EXISTS email_codes_u ON email_codes(user_id,kind,created DES
   const configured = () => mailer.configured();
   /* Email verification is always required once a sender is connected: players must enter the code before they can play. */
   const mode = () => 'strict';
-  const holdHours = () => { const n = Number(getSet('acc_hold_hours', '24')); return Number.isFinite(n) && n >= 0 && n <= 720 ? n : 24; };
+  /* v50: no waiting period for a newly linked payout account (players can withdraw straight away) */
+  const holdHours = () => 0;
   const isEmail = id => typeof id === 'string' && id.includes('@');
   const maskEmail = e => { const [l, d] = String(e).split('@'); return l.slice(0, Math.min(2, l.length)) + '•••@' + (d || ''); };
 
@@ -46,9 +47,9 @@ CREATE INDEX IF NOT EXISTS email_codes_u ON email_codes(user_id,kind,created DES
   const codeHash = (uid, kind, code) => crypto.createHmac('sha256', KEY).update('otp:' + uid + ':' + kind + ':' + code).digest('hex');
   const resendIn = (uid, kind) => { const r = db.prepare('SELECT created FROM email_codes WHERE user_id=? AND kind=? ORDER BY created DESC LIMIT 1').get(uid, kind); return r ? Math.max(0, Math.ceil((r.created + COOLDOWN - Date.now()) / 1000)) : 0; };
   const TEXT = {
-    verify: c => ['Your Velvet Royale code: ' + c, 'Your Velvet Royale verification code is:\n\n    ' + c + '\n\nIt works for 15 minutes. Type it in the game to verify your email.\nIf you did not create an account, ignore this message.\n\nآپ کا ویلویٹ رائل کوڈ: ' + c],
-    bind: c => ['Your Velvet Royale code: ' + c, 'Your code to link this email to your Velvet Royale account is:\n\n    ' + c + '\n\nIt works for 15 minutes. If you did not ask for this, ignore this message.\n\nآپ کا ویلویٹ رائل کوڈ: ' + c],
-    reset: c => ['Velvet Royale password reset code: ' + c, 'Your code to choose a new Velvet Royale password is:\n\n    ' + c + '\n\nIt works for 15 minutes. If you did not ask for this, ignore this message — your password has not changed.\n\nپاس ورڈ بدلنے کا کوڈ: ' + c]
+    verify: c => ['Your Sitara Royale code: ' + c, 'Your Sitara Royale verification code is:\n\n    ' + c + '\n\nIt works for 15 minutes. Type it in the game to verify your email.\nIf you did not create an account, ignore this message.\n\nآپ کا ویلویٹ رائل کوڈ: ' + c],
+    bind: c => ['Your Sitara Royale code: ' + c, 'Your code to link this email to your Sitara Royale account is:\n\n    ' + c + '\n\nIt works for 15 minutes. If you did not ask for this, ignore this message.\n\nآپ کا ویلویٹ رائل کوڈ: ' + c],
+    reset: c => ['Sitara Royale password reset code: ' + c, 'Your code to choose a new Sitara Royale password is:\n\n    ' + c + '\n\nIt works for 15 minutes. If you did not ask for this, ignore this message — your password has not changed.\n\nپاس ورڈ بدلنے کا کوڈ: ' + c]
   };
   /* returns {sent:true} | throws a friendly error. quiet=true: never reveal anything (used for forgot-password) */
   async function sendCode(u, kind, quiet, to) {
@@ -218,7 +219,7 @@ CREATE INDEX IF NOT EXISTS email_codes_u ON email_codes(user_id,kind,created DES
         if (b.provider === 'brevo' && key.length < 20) fail('That does not look like a Brevo API key (it starts with xkeysib-).');
         putSet('mail_key', encrypt(key));
       }
-      putSet('mail_provider', b.provider); putSet('mail_from', from); putSet('mail_name', String(b.name || 'Velvet Royale').trim().slice(0, 40) || 'Velvet Royale');
+      putSet('mail_provider', b.provider); putSet('mail_from', from); putSet('mail_name', String(b.name || 'Sitara Royale').trim().slice(0, 40) || 'Sitara Royale');
       audit(req.user.id, null, 'safety_mail_set', JSON.stringify({ provider: b.provider, from }));
     }
     if (b.clearMail === true) { putSet('mail_provider', ''); putSet('mail_key', ''); audit(req.user.id, null, 'safety_mail_clear', '{}'); }
@@ -230,7 +231,7 @@ CREATE INDEX IF NOT EXISTS email_codes_u ON email_codes(user_id,kind,created DES
   app.post('/api/admin/safety/test', auth, admin, asyncRoute(async (req, res) => {
     if (!configured()) fail('Save the email settings first.');
     const to = emailAddress(req.body.to); if (!to) fail('Enter an email address to send the test to.');
-    try { await mailer.send(to, 'Velvet Royale test email', 'This is a test email from your Velvet Royale server. If you can read it, email verification will work.\n\nCheck whether it arrived in the inbox or in Spam.'); }
+    try { await mailer.send(to, 'Sitara Royale test email', 'This is a test email from your Sitara Royale server. If you can read it, email verification will work.\n\nCheck whether it arrived in the inbox or in Spam.'); }
     catch (e) { return res.json({ ok: false, error: e.message }); }
     res.json({ ok: true });
   }));

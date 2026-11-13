@@ -5,7 +5,7 @@ const root=path.resolve(__dirname,'..'),file=path.join(root,'.cache','v10.sqlite
 for(const x of [file,file+'-wal',file+'-shm',path.join(root,'.cache','secret.key')])try{fs.unlinkSync(x)}catch{}
 fs.rmSync(path.join(root,'.cache','support'),{recursive:true,force:true});
 const P=3102,MAILCTL='http://127.0.0.1:4778',KEY='xkeysib-'+'a'.repeat(40);
-const env={...process.env,PORT:String(P),PUBLIC_URL:'http://127.0.0.1:'+P,TRUST_PROXY:'1',NODE_ENV:'test',SIGNUP_BONUS:'0',DB_PATH:file,MAIL_API:'http://127.0.0.1:4778/v3/smtp/email',SMTP_HOST:'127.0.0.1',SMTP_PORT:'4779',SMTP_PLAIN:'1'};
+const env={...process.env,PORT:String(P),PUBLIC_URL:'http://127.0.0.1:'+P,TRUST_PROXY:'1',NODE_ENV:'test',ALLOW_BROWSER:'1',SIGNUP_BONUS:'0',DB_PATH:file,MAIL_API:'http://127.0.0.1:4778/v3/smtp/email',SMTP_HOST:'127.0.0.1',SMTP_PORT:'4779',SMTP_PLAIN:'1'};
 spawnSync(process.execPath,['manage.js','admin','+923000000001','TestAdminPassword_42!'],{cwd:root,env});
 const cookies={};let checks=0;const ok=(v,m)=>{assert(v,m);checks++};
 async function api(p,body,who='p',key=randomUUID(),extra={}){const r=await fetch('http://127.0.0.1:'+P+p,{method:body?'POST':'GET',headers:{...(cookies[who]?{Cookie:cookies[who]}:{}),...(body?{'Content-Type':'application/json','X-Velvet-Client':'pilot','Origin':'http://127.0.0.1:'+P,'X-Request-ID':key,'X-Forwarded-For':'10.0.'+(who.charCodeAt(0)%250)+'.1'}:{}),...extra},body:body?JSON.stringify(body):undefined});
@@ -59,7 +59,7 @@ let server,fake;
  d=await api('/api/admin/safety',{provider:'gmail',from:'noreply@example.com',key:'abcdabcdabcdabcd'},'admin');ok(d.status===400&&/gmail/i.test(d.error),'Gmail provider needs a gmail address');
  d=await api('/api/admin/safety',{provider:'gmail',from:'velvet@gmail.com',key:'tooshort'},'admin');ok(d.status===400,'Gmail app password must be 16 letters');
  d=await api('/api/admin/safety/test',{to:'me@example.com'},'admin');ok(d.status===400,'test needs saved settings');
- d=await api('/api/admin/safety',{provider:'brevo',from:'noreply@example.com',name:'Velvet Royale',key:'xkeysib-'+'b'.repeat(40),holdHours:24},'admin');ok(d.status===200&&d.configured&&d.hasKey&&!JSON.stringify(d).includes('bbbbbbbb'),'settings saved; key never returned');
+ d=await api('/api/admin/safety',{provider:'brevo',from:'noreply@example.com',name:'Sitara Royale',key:'xkeysib-'+'b'.repeat(40),holdHours:24},'admin');ok(d.status===200&&d.configured&&d.hasKey&&!JSON.stringify(d).includes('bbbbbbbb'),'settings saved; key never returned');
  d=await api('/api/admin/safety/test',{to:'me@example.com'},'admin');ok(d.status===200&&d.ok===false&&/rejected the API key/.test(d.error),'wrong Brevo key is reported in plain words');
  d=await api('/api/admin/safety',{provider:'brevo',from:'noreply@example.com',key:KEY},'admin');ok(d.status===200,'correct key saved');
  ok(!JSON.stringify(db.prepare("SELECT * FROM settings WHERE key LIKE 'mail_%'").all()).includes(KEY),'key is stored encrypted');
@@ -77,7 +77,7 @@ let server,fake;
  /* ---- verify email ---- */
  d=await api('/api/verify/send',{},'a');ok(d.status===200&&d.sent&&d.email==='al•••@example.com','code sent');
  let code=await lastCode(EA);ok(/^\d{6}$/.test(code),'a 6-digit code arrived');
- M=(await mails()).mails.filter(x=>x.to===EA);ok(M.length===1&&/Velvet Royale code/.test(M[0].subject),'mail has a clear subject');
+ M=(await mails()).mails.filter(x=>x.to===EA);ok(M.length===1&&/Sitara Royale code/.test(M[0].subject),'mail has a clear subject');
  d=await api('/api/verify/send',{},'a');ok(d.status===429&&/wait/.test(d.error),'resend has a cooldown');
  d=await api('/api/verify/status',null,'a');ok(d.resendIn>0&&d.verified===false,'status reports the cooldown');
  d=await api('/api/verify/confirm',{code:'12'},'a');ok(d.status===400,'malformed code refused');
@@ -124,12 +124,12 @@ let server,fake;
  ok(db.prepare('SELECT verified FROM users WHERE id=?').get(D.id).verified>0,'a successful reset also proves the email');
 
  /* ---- Gmail provider (own SMTP client) ---- */
- d=await api('/api/admin/safety',{provider:'gmail',from:'velvet@gmail.com',name:'Velvet Royale',key:'abcd abcd abcd abcd'},'admin');ok(d.status===200&&d.provider==='gmail','Gmail provider saved');
+ d=await api('/api/admin/safety',{provider:'gmail',from:'velvet@gmail.com',name:'Sitara Royale',key:'abcd abcd abcd abcd'},'admin');ok(d.status===200&&d.provider==='gmail','Gmail provider saved');
  d=await api('/api/admin/safety/test',{to:'zed@example.com'},'admin');ok(d.ok===true,'SMTP test mail sent');
  let sm=(await mails()).smtp;ok(sm.length===1&&sm[0].to==='zed@example.com'&&sm[0].from==='velvet@gmail.com'&&/test email/.test(sm[0].text),'fake SMTP received a well-formed message');
  d=await api('/api/admin/safety',{provider:'gmail',from:'velvet@gmail.com',key:'wxyzwxyzwxyzwxyz'},'admin');d=await api('/api/admin/safety/test',{to:'zed@example.com'},'admin');ok(d.ok===false&&/App password/i.test(d.error),'wrong Gmail app password is explained');
  d=await api('/api/admin/safety',{provider:'gmail',from:'velvet@gmail.com',key:'abcdabcdabcdabcd'},'admin');
- await api('/api/verify/send',{},'g');sm=(await mails()).smtp;ok(sm.length===2&&/Velvet Royale/.test(sm[1].hdr)&&/\b\d{6}\b/.test(sm[1].text)&&sm[1].to==='johndoe@gmail.com','verification code also goes out through SMTP');
+ await api('/api/verify/send',{},'g');sm=(await mails()).smtp;ok(sm.length===2&&/Sitara Royale/.test(sm[1].hdr)&&/\b\d{6}\b/.test(sm[1].text)&&sm[1].to==='johndoe@gmail.com','verification code also goes out through SMTP');
  d=await api('/api/admin/safety',{provider:'brevo',from:'noreply@example.com',key:KEY,mode:'strict'},'admin');ok(d.status===200&&d.provider==='brevo','back to Brevo');
  d=await api('/api/admin/safety',{clearMail:true},'admin');ok(d.configured===false,'admin can switch email off');
  d=await api('/api/play',{game:'plinko',bet:20,risk:'low'},'c');ok(d.status===200,'with email off nobody is blocked');
@@ -162,12 +162,11 @@ let server,fake;
  d=await add('b',{cnic:'3520155555555'});ok(d.status===409&&/account number is already linked/.test(d.error),'one payout number = one game account');
  d=await api('/api/accounts/delete',{id:accA,txpw:'482913'},'a');ok(d.status===403&&/Support/.test(d.error),'players cannot delete linked accounts');
  /* verified requirement for linking + first withdrawal */
- d=await add('c',{cnic:'3520100000001',number:'03222222222'});ok(d.status===400||d.status===403,'C needs tx password or email verification');
+ d=await add('c',{cnic:'3520100000001',number:'03222222222'});ok(d.status===200,'v49: linking needs no transaction password');
  /* hold period */
  db.prepare('UPDATE users SET balance=balance+5000 WHERE id=?').run(A.id);db.prepare('UPDATE users SET wager_target=0 WHERE id=?').run(A.id);
- d=await api('/api/wallet/withdraw',{amount:500,accountId:accA,txpw:'482913'},'a');ok(d.status===409&&/24 hours/.test(d.error),'newly linked account is held for 24 h');
- await api('/api/admin/safety',{holdHours:0},'admin');
- d=await api('/api/wallet/withdraw',{amount:500,accountId:accA,txpw:'482913'},'a');ok(d.status===200,'withdrawal works once hold is off');
+ d=await api('/api/wallet/withdraw',{amount:500,accountId:accA,txpw:'482913'},'a');ok(d.status===200,'v50: a newly linked account can withdraw straight away (no 24 h wait)');
+ d=await api('/api/wallet/withdraw',{amount:500,accountId:accA,txpw:'482913'},'a');ok(d.status===200,'second withdrawal works');
  d=await api('/api/admin/requests?status=pending',null,'admin');const wr=(d.requests||[]).find(r=>r.kind==='withdraw');ok(wr&&wr.account&&/•{9}5671/.test(JSON.stringify(wr.account)),'admin sees masked CNIC in withdrawal');
  ok(!JSON.stringify(wr).includes('3520112345671'),'admin list never shows the full CNIC');
  /* withdrawal needs verified phone */

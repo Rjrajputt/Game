@@ -89,7 +89,7 @@ CREATE INDEX IF NOT EXISTS seller_sends_s ON seller_sends(seller_id,id DESC);`);
   /* the list players see on the deposit page */
   app.get('/api/sellers', auth, (req, res) => {
     const wa = getSet('owner_whatsapp', DEFAULT_WA), list = [];
-    if (wa) list.push({ name: 'Velvet Royale Official', official: true, orders: null, available: true, whatsapp: wa, uid: 0 });
+    if (wa) list.push({ name: 'Sitara Royale Official', official: true, orders: null, available: true, whatsapp: wa, uid: 0 });
     for (const s of db.prepare("SELECT s.shop,s.whatsapp,s.orders,s.stock,u.uid,u.name FROM sellers s JOIN users u ON u.id=s.user_id WHERE s.active=1 AND s.whatsapp!='' ORDER BY s.orders DESC,s.user_id LIMIT 100").all()) list.push({ name: s.shop || s.name, orders: s.orders, available: s.stock >= 100, whatsapp: s.whatsapp, uid: s.uid });
     res.json({ sellers: list, owner: wa });
   });

@@ -1,4 +1,5 @@
 'use strict';
+process.env.ALLOW_BROWSER='1';
 /* Live-table tests: shared rounds, seats, settlement, idempotency, refunds on restart. */
 const {spawn}=require('node:child_process'),assert=require('node:assert/strict'),fs=require('fs'),os=require('os'),path=require('path'),crypto=require('crypto');
 const PORT=3300+Math.floor(Math.random()*400),BASE='http://127.0.0.1:'+PORT,DB=path.join(os.tmpdir(),'vt-mb-'+process.pid+'.sqlite');
