@@ -294,7 +294,7 @@ try {
       today: { commission: todayRow.com, bet: todayRow.bet },
       members: members.map(m => ({ uid: m.uid, name: m.name, phone: mob(m), joined: m.created, valid: m.dep_total >= c.ref_min_dep, deposited: m.dep_total, active: !!(m.last && m.last >= now - 7 * 86400000), last: m.last || m.created })),
       agents: agents.map(a => ({ uid: a.uid, phone: mob(a), total: a.total, today: a.today, recharge: a.recharge, rechargeToday: a.rechargeToday })),
-      total: members.length, valid: members.filter(m => m.dep_total >= c.ref_min_dep).length, activeNow: members.filter(m => m.last && m.last >= t0).length,
+      total: db.prepare('SELECT COUNT(*) n FROM users WHERE referrer=?').get(u.id).n, valid: members.filter(m => m.dep_total >= c.ref_min_dep).length, activeNow: members.filter(m => m.last && m.last >= t0).length,
       hours: db.prepare('SELECT bucket,bet_sum bet,bettors,commission,com2 FROM ref_hourly WHERE user_id=? ORDER BY bucket DESC LIMIT 72').all(u.id),
       days, ranking: rank, myToday: todayRow.com,
       limits: limitsOf(u.id, c), accounts: accounts(u.id, 'commission'), hasTx: !!u.has_tx,
@@ -404,19 +404,33 @@ try {
   const APK_NEW = path.join(__dirname, 'downloads', 'Sitara-Royale.apk'), APK_OLD = path.join(__dirname, 'downloads', 'Velvet-Royale.apk'); const APK_P = () => fs.existsSync(APK_NEW) ? APK_NEW : APK_OLD; let apkInfo = null;
   const apk = () => { try { const st = fs.statSync(APK_P()); if (!apkInfo || apkInfo.m !== st.mtimeMs) apkInfo = { m: st.mtimeMs, size: st.size, sha: crypto.createHash('sha256').update(fs.readFileSync(APK_P())).digest('hex') }; return apkInfo; } catch { return null; } };
   app.get('/app.apk', (req, res) => {
+    noteInvite(req, req.query.ref);
     if (!apk()) return res.status(404).type('text').send('The Android app has not been uploaded to this server yet.');
     res.set({ 'Content-Type': 'application/vnd.android.package-archive', 'Content-Disposition': 'attachment; filename="Sitara-Royale.apk"', 'Cache-Control': 'no-cache' });
     res.sendFile(APK_P());
   });
   app.get('/download', (req, res) => {
     let html; try { html = fs.readFileSync(path.join(__dirname, 'public', 'download.html'), 'utf8'); } catch { return res.status(404).end(); }
-    const i = apk(), ref = /^\d{4,9}$/.test(String(req.query.ref || '')) ? String(req.query.ref) : '';
-    html = html.replace('{{APK}}', i ? '<a class="dl-btn" href="/app.apk" download>⬇ DOWNLOAD ANDROID APP<small>' + (i.size / 1048576).toFixed(1) + ' MB · APK</small></a>' : '<p class="dl-note">The Android app is not uploaded yet. </p>')
+    const i = apk(), ref = /^\d{4,9}$/.test(String(req.query.ref || '')) ? String(req.query.ref) : ''; noteInvite(req, ref);
+    html = html.replace('{{APK}}', i ? '<a class="dl-btn" href="/app.apk' + (ref ? '?ref=' + ref : '') + '" download>⬇ DOWNLOAD ANDROID APP<small>' + (i.size / 1048576).toFixed(1) + ' MB · APK</small></a>' : '<p class="dl-note">The Android app is not uploaded yet. </p>')
       .replace('{{SHA}}', i ? 'SHA-256 ' + i.sha : '').replace('{{PLAY}}', '/' + (ref ? '?ref=' + ref : ''))
-      .replace('{{REF}}', ref ? '<div class="dl-ref">🎁 Invited by player ID <b>' + ref + '</b>. Enter this ID as the referral code when you create your account.</div>' : '');
+      .replace('{{REF}}', ref ? '<div class="dl-ref">🎁 Invited by player ID <b>' + ref + '</b>. You are added to this player\'s team automatically when you open the app after installing.</div>' : '');
     res.set({ 'Cache-Control': 'no-cache', 'Content-Type': 'text/html; charset=utf-8' }).send(html);
   });
-  app.get('/r/:uid', (req, res) => res.redirect(302, '/download' + (/^\d{4,9}$/.test(req.params.uid) ? '?ref=' + req.params.uid : '')));
+  /* v53: remember who clicked an invite link (by network address) so the app, installed a minute later, can attach the new account to the inviter */
+  db.exec('CREATE TABLE IF NOT EXISTS invite_clicks(id INTEGER PRIMARY KEY AUTOINCREMENT,ip TEXT NOT NULL,ref_uid INTEGER NOT NULL,created INTEGER NOT NULL,used INTEGER NOT NULL DEFAULT 0);CREATE INDEX IF NOT EXISTS invite_clicks_ip ON invite_clicks(ip,created)');
+  const CLICK_DAYS = 7;
+  const noteInvite = (req, uid) => { try { uid = String(uid || ''); if (!/^\d{4,9}$/.test(uid) || !req.ip) return; if (!db.prepare("SELECT 1 FROM users WHERE uid=? AND role='player'").get(Number(uid))) return;
+    const last = db.prepare('SELECT id,ref_uid,created FROM invite_clicks WHERE ip=? AND used=0 ORDER BY id DESC LIMIT 1').get(req.ip);
+    if (last && last.ref_uid === Number(uid) && Date.now() - last.created < 600000) return;
+    db.prepare('INSERT INTO invite_clicks(ip,ref_uid,created) VALUES(?,?,?)').run(req.ip, Number(uid), Date.now());
+    db.prepare('DELETE FROM invite_clicks WHERE created<?').run(Date.now() - 30 * 86400000); } catch {} };
+  /* called when a new account is made without a typed invite code: returns the inviter's user id or null */
+  app.locals.inviteClaim = (req) => { try { if (!req.ip) return null;
+    const c = db.prepare('SELECT id,ref_uid FROM invite_clicks WHERE ip=? AND used=0 AND created>=? ORDER BY id DESC LIMIT 1').get(req.ip, Date.now() - CLICK_DAYS * 86400000);
+    if (!c) return null; db.prepare('UPDATE invite_clicks SET used=1 WHERE id=?').run(c.id);
+    const r = db.prepare("SELECT id FROM users WHERE uid=? AND role='player'").get(c.ref_uid); return r ? r.id : null; } catch { return null; } };
+  app.get('/r/:uid', (req, res) => { noteInvite(req, req.params.uid); res.redirect(302, '/download' + (/^\d{4,9}$/.test(req.params.uid) ? '?ref=' + req.params.uid : '')); });
 
   return { config };
 };

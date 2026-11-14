@@ -55,7 +55,7 @@ window.closePage=()=>{if(!$('#page-screen')||$('#page-screen').classList.contain
 window.openWallet=t=>{tab=t||'deposit';sel={amt:0,acc:0};return go('wallet')};
 window.openMember=()=>window.openProfilePopup&&openProfilePopup();
 const PAGES={};
-const PORTRAIT_PAGES=new Set(['wallet','cwd','sellers','seller']);
+const PORTRAIT_PAGES=new Set(['wallet','cwd','sellers']);
 async function render(){
   const cur=stack[stack.length-1];if(!cur)return;
   document.body.classList.toggle('in-chat',cur.name==='chat');if(cur.name!=='chat')clearInterval(typeof chatTimer==='undefined'?0:chatTimer);const sc=screen();setNav(NAVOF[cur.name]||(stack[0]&&NAVOF[stack[0].name])||'');
@@ -210,7 +210,9 @@ window.openExternal=(url,fallbackText)=>{
   const w=window.open(url,'_blank','noopener');return !!w;
 };
 const shareBar=A=>`<div class="rf2-share"><button class="sb wa" data-sh="wa" aria-label="WhatsApp">WhatsApp</button><button class="sb fb" data-sh="fb" aria-label="Facebook">Facebook</button><button class="sb tg" data-sh="tg" aria-label="Telegram">Telegram</button><button class="sb more" data-sh="more" aria-label="More">•••</button></div>`;
-const rfWallet=A=>`<div class="rf2-white"><div class="rw-g">${GFX.coins}</div><div class="rw-t"><small>COMMISSION IN YOUR ACCOUNT</small><b>${money(A.stored)}</b><span>Earned so far ${money(A.earned)} · ID ${A.code}</span></div></div>`;
+const PERSON='<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><circle cx="12" cy="8" r="4.2" fill="currentColor"/><path d="M4 21c0-4.4 3.6-7.4 8-7.4s8 3 8 7.4z" fill="currentColor"/></svg>';
+const rfWho=A=>`<div class="rf2-who"><span class="av">${initial()}</span><div><b>${esc(me.name||'Player')}</b><span class="tm" title="Players you invited">${PERSON}<em>${A.total}</em><i>invited</i></span></div></div>`;
+const rfWallet=A=>`${rfWho(A)}<div class="rf2-white"><div class="rw-g">${GFX.coins}</div><div class="rw-t"><small>COMMISSION IN YOUR ACCOUNT</small><b>${money(A.stored)}</b><span>Earned so far ${money(A.earned)} · ID ${A.code}</span></div></div>`;
 const rfBan=(g,t,sub)=>`<div class="rf2-ban"><div class="bn-g">${g}</div><div class="bn-t"><b>${t}</b><small>${sub}</small></div></div>`;
 const rfUser=A=>`<div class="rf2-user"><span class="av">${initial()}</span><span><b>${esc(me.name||'Player')}</b><small>ID ${A.code}</small></span><span class="rf2-bal"><small>COMMISSION</small><b>${money(A.stored)}</b></span></div>`;
 function rfSlides(A){
@@ -257,6 +259,7 @@ function rfGate(A){
   <div class="gate-step ${g.verified?'done':''}"><i>${g.verified?'✓':'1'}</i><div><b>Verify your phone number</b><small>${g.verified?'Verified '+esc(g.mobile):'We send a 6-digit SMS code to your number.'}</small></div>${g.verified?'':'<button class="btn-gold" id="rf-vphone">VERIFY</button>'}</div>
   <div class="gate-step ${g.joined?'done':''}"><i>2</i><div><b>Create your account</b><small>Unlocks your invite link, commission and withdrawals.</small></div><button class="btn-gold" id="rf-join" ${g.verified?'':'disabled'}>CREATE</button></div>
   <p class="rf2-note">Players who already have commission can withdraw it after these two steps. Deposit commission is no longer paid; you earn on bets (two levels).</p></div></div>`}
+window.rfSetTab=t=>{rfTab=t};
 async function frameRefer(sc,A){
   const url=inviteUrl(A);
   if(!A.gate.joined){paint(sc,frame('Refer & Earn','',rfGate(A)));
