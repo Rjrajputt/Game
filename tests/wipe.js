@@ -1,4 +1,5 @@
 'use strict';
+process.env.REQUIRE_BINDING=process.env.REQUIRE_BINDING||'1';
 /* Fresh start: removes all players and their records, keeps admin + settings + games. */
 const {spawn,execFileSync}=require('child_process'),path=require('path'),fs=require('fs'),crypto=require('crypto');
 const root=path.join(__dirname,'..'),DB='/tmp/wipe-test.sqlite',PORT=3120,B='http://localhost:'+PORT;

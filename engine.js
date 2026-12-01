@@ -17,7 +17,7 @@ const STYLE={dragon:'bull',safari:'bull',tiger:'bull',buffalo:'cat',egypt:'cat',
 const PAYS={};for(const g in STYLE){PAYS[g]=[];for(const k of ORDER)PAYS[g][k]=TABLES[STYLE[g]][k]}
 const PAY=PAYS.dragon;
 /* reel weights by symbol id 0..10 (x100 so the sum is 6400) */
-const WGT={"dragon":[1157,1074,661,496,331,207,296,360,992,826,0],"safari":[1174,1091,671,503,336,210,209,360,1007,839,0],"egypt":[1182,1098,676,507,338,211,171,360,1013,844,0],"forest":[1164,1082,666,499,333,208,257,360,999,832,0],"buffalo":[1166,1082,666,499,333,208,255,360,999,832,0],"tiger":[1157,1074,661,496,331,207,296,360,992,826,0],"kemet":[1164,1082,666,499,333,208,257,360,999,832,0],"climber":[1157,1074,661,496,331,207,296,360,992,826,0]};
+const WGT={"dragon":[1156,1074,661,496,331,207,297,360,992,826,0],"safari":[1170,1087,669,502,334,209,230,360,1003,836,0],"egypt":[1178,1094,673,505,337,210,191,360,1010,842,0],"forest":[1165,1082,666,499,333,208,257,360,998,832,0],"buffalo":[1166,1082,666,499,333,208,255,360,999,832,0],"tiger":[1156,1074,661,496,331,207,297,360,992,826,0],"kemet":[1165,1082,666,499,333,208,257,360,998,832,0],"climber":[1156,1074,661,496,331,207,297,360,992,826,0]};
 const WSUM={};for(const g in WGT)WSUM[g]=WGT[g].reduce((a,b)=>a+b,0);
 function symbol(rng=ri,g='dragon'){const W=WGT[g]||WGT.dragon;let n=rng(WSUM[g]||WSUM.dragon);for(let i=0;i<W.length;i++){n-=W[i];if(n<0)return i;}return 0;}
 function evaluateSlots(grid,bet,pay=PAY,rng=null){let wins=[],payout=0;LINES.forEach((line,index)=>{const row=line.map((r,c)=>grid[c][r]);let best={amount:0,count:0,symbol:0};for(const s of ORDER){let count=0;for(const x of row){if(x===s||x===6)count++;else break;}if(count>=3){const amount=bet/9*pay[s][count-3];if(amount>best.amount)best={amount,count,symbol:s};}}if(best.amount){wins.push({line:index,...best});payout+=best.amount;}});return {wins,payout:payRound(payout,rng)};}
@@ -31,8 +31,8 @@ const JACKPOT_X={minor:50,major:100,grand:200},JACKPOT_MIN_BET=50,JACKPOT_NAMES=
    and passes opts.force on the echo spin). Teaser buffalo (1 or 2, never 3) appear now and then on ordinary spins.
    Wheel: MINOR / MAJOR / GRAND jackpots (only with a bet of JACKPOT_MIN_BET or more), FREE 5 / 10 / 15 (plain free spins, no cost),
    EXPANDING WILD (5 paid rounds, one full reel moves across) and DOUBLE EXPANDING WILD (5 paid rounds, two full reels move across). The wild rounds are
-   played with the player's own VC: every round takes the bet again. FREE symbols on the reels give 5 / 8 / 12 plain free spins and never open the wheel. */
-const BULL_ODDS=2400,BULL_ECHO=.25,BULL_TEASE=150,WILD_ROUNDS=5;
+   played with the player's own VC: every round takes the bet again. FREE symbols on the reels (3 / 4 / 5 reels in a row) give 5 / 10 / 15 plain free spins and never open the wheel. */
+const RETRIG_ODDS=5,BULL_ODDS=2400,BULL_ECHO=.25,BULL_TEASE=150,WILD_ROUNDS=5;
 const LUCKY=[['free',15],['jp',2],['wild1',WILD_ROUNDS],['free',5],['jp',3],['free',10],['wild2',WILD_ROUNDS],['jp',1]];
 const LUCKY_W=[8,4,22,24,1,16,17,8];
 const JP_TIERS=['minor','major','grand'];
@@ -51,6 +51,8 @@ function slots(game,bet,freeStep=null,rng=ri,opts=null){
   if(wildRound)expandedCols=wildCols(fmode,freeStep,rng);
   else if(!base&&game==='safari'&&orig!=='buffalo')expandedCols=[4-freeStep%5];
   expandedCols.forEach(c=>{grid[c]=[6,6,6]});
+  /* v61: free spins can add more free spins, but only rarely: when FREE tiles line up during a free spin, 4 times out of 5 the middle reel of the run loses its FREE tiles */
+  if(!base&&!wildRound){const f0=freeRun(grid);if(f0.run>=3&&rng(RETRIG_ODDS)!==0){const c=f0.reels[Math.floor(f0.reels.length/2)];for(let r=0;r<3;r++)if(grid[c][r]===7){let x=7;while(x===7)x=symbol(rng,orig);grid[c][r]=x}}}
   const expanded=expandedCols.length?expandedCols[0]:-1;
   /* jackpot tiles */
   let jackpot=null;const jpCells=new Set();
@@ -58,8 +60,8 @@ function slots(game,bet,freeStep=null,rng=ri,opts=null){
   else if(base&&bet>=JACKPOT_MIN_BET&&rng(JP_TEASE)===0){const n=1+(rng(3)===0?1:0);for(let i=0;i<n;i++){const k=rng(15),c=Math.floor(k/3),r=k%3;grid[c][r]=10;jpCells.add(k)}}
   const evaluated=evaluateSlots(grid,bet,PAYS[orig]||PAY,rng===ri?null:rng);
   const fr=freeRun(grid),scatters=fr.run;                 /* FREE counts only when its tiles sit on reels IN A ROW (1-2-3, 2-3-4, 3-4-5 ...) */
-  let free=wildRound?0:scatters>=5?12:scatters===4?8:scatters===3?5:0;
-  let wheel=0;if(game==='safari'&&orig!=='buffalo'&&!wildRound&&scatters>=3)wheel=[2,3,5,10][rng(4)];
+  let free=wildRound?0:scatters>=5?15:scatters===4?10:scatters===3?5:0;
+  const wheel=0;                                         /* v61: the post-free-spin bonus wheel is gone; only Thunder Buffalo has a wheel (its own Lucky Spin) */
   let bulls=[],lucky=null,extra=0,fs=free,lmode=null;
   if(orig==='buffalo'){
     const trig=base&&(!!(opts&&opts.force)||rng(BULL_ODDS)===0);
@@ -96,4 +98,4 @@ function trioResolve(player,dealer,ante){
 const PLINKO={low:[7,3,1.6,1.2,1.1,.8,.5,.8,1.1,1.2,1.6,3,7],medium:[20,6,3,1.5,1,.7,.4,.7,1,1.5,3,6,20],high:[100,20,5,2,.8,.4,.1,.4,.8,2,5,20,100]};
 function plinko(bet,risk,rng=ri){const path=Array.from({length:12},()=>rng(2)),bin=path.reduce((a,b)=>a+b,0),multiplier=PLINKO[risk][bin];return {path,bin,multiplier,payout:payRound(bet*multiplier)};}
 function crashPoint(rng=ri){return Math.min(25,Math.max(1,Math.floor(.96/((rng(1000000)+1)/1000001)*100)/100));}
-module.exports={freeRun,BULL_ODDS,BULL_ECHO,WILD_ROUNDS,LUCKY,LUCKY_W,JACKPOT_X,JACKPOT_MIN_BET,JACKPOT_COUNT,JACKPOT_NAMES,ORDER,TABLES,STYLE,WGT,wildCols,payRound,ri,LINES,PAY,PAYS,slots,evaluateSlots,deck,total,blackjackFinish,trioRank,compare,TRIO_NAMES,TRIO_BONUS,trioQualifies,trioResolve,PLINKO,plinko,crashPoint};
+module.exports={RETRIG_ODDS,freeRun,BULL_ODDS,BULL_ECHO,WILD_ROUNDS,LUCKY,LUCKY_W,JACKPOT_X,JACKPOT_MIN_BET,JACKPOT_COUNT,JACKPOT_NAMES,ORDER,TABLES,STYLE,WGT,wildCols,payRound,ri,LINES,PAY,PAYS,slots,evaluateSlots,deck,total,blackjackFinish,trioRank,compare,TRIO_NAMES,TRIO_BONUS,trioQualifies,trioResolve,PLINKO,plinko,crashPoint};

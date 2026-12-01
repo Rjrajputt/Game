@@ -25,9 +25,9 @@ for(let i=0;i<40;i++){const r=await api('/api/play',{game:'dragon',bet:i<20?10:1
   ok(E.ORDER.every((s,i)=>i===0||P[s][2]>=P[E.ORDER[i-1]][2]&&P[s][0]>=P[E.ORDER[i-1]][0]),g+': prizes rise with the symbol');
   ok(E.WGT[g].length===11&&E.WGT[g].reduce((a,b)=>a+b,0)===6400&&E.WGT[g][10]===0,g+': reel weights sum to 6400, the jackpot tile is never random');}
  ok(JSON.stringify(E.TABLES.bull[5])==='[70,170,400]'&&JSON.stringify(E.TABLES.cat[5])==='[75,175,1250]','top symbols: 70/170/400 and 75/175/1250');}
-/* FREE symbols: 3 / 4 / 5 = 5 / 8 / 12 free spins in every game, and they never open the buffalo wheel */
+/* FREE symbols: 3 / 4 / 5 = 5 / 10 / 15 free spins in every game, and they never open the buffalo wheel */
 {for(const g of Object.keys(E.STYLE)){const W=E.WGT[g],tot=W.reduce((a,b)=>a+b,0),sc=W.slice(0,7).reduce((a,b)=>a+b,0)+1;
-  for(const [k,fs] of [[3,5],[4,8],[5,12]])for(const st of [0,1,2].filter(s=>s+k<=5)){let c=0;const rng=n=>{if(n!==tot)return n-1;const q=c++;return (q%3===0&&Math.floor(q/3)>=st&&Math.floor(q/3)<st+k)?sc:0};const r=E.slots(g,100,null,rng);ok(r.scatters===k&&r.free===fs,g+': '+k+' FREE reels in a row from reel '+(st+1)+' = '+fs+' free spins');ok(!r.lucky&&(g!=='buffalo'||(r.wheel===0&&r.mode==='plain')),g+': FREE symbols never open the Lucky Spin');}}}
+  for(const [k,fs] of [[3,5],[4,10],[5,15]])for(const st of [0,1,2].filter(s=>s+k<=5)){let c=0;const rng=n=>{if(n!==tot)return n-1;const q=c++;return (q%3===0&&Math.floor(q/3)>=st&&Math.floor(q/3)<st+k)?sc:0};const r=E.slots(g,100,null,rng);ok(r.scatters===k&&r.free===fs,g+': '+k+' FREE reels in a row from reel '+(st+1)+' = '+fs+' free spins');ok(!r.lucky&&(g!=='buffalo'||(r.wheel===0&&r.mode==='plain')),g+': FREE symbols never open the Lucky Spin');}}}
 /* the JACKPOT tile */
 {for(const g of Object.keys(E.STYLE))for(const [tier,n] of [['minor',3],['major',4],['grand',5]]){const r=E.slots(g,100,null,undefined,{jp:tier});const j=r.jackpot;ok(j&&j.tier===tier&&j.count===n&&j.amount===100*E.JACKPOT_X[tier],g+' '+tier+': '+n+' tiles');
    let tiles=0;for(let c=0;c<5;c++)for(let q=0;q<3;q++)if(r.grid[c][q]===10)tiles++;ok(tiles===n&&Array.from({length:n},(_,c)=>r.grid[c][E.LINES[j.line][c]]).every(x=>x===10),g+': tiles sit on one payline from reel 1');ok(r.payout>=j.amount,'the prize is in the payout');}
@@ -70,26 +70,55 @@ for(let i=0;i<40;i++){const r=await api('/api/play',{game:'dragon',bet:i<20?10:1
  const last=await api('/api/jackpots',null,'a');ok(last.last.some(x=>x.tier===jr.jackpot.tier),'the win was recorded');
  db.prepare("DELETE FROM settings WHERE key='jp_boost'").run();db.prepare("DELETE FROM bonuses WHERE user_id=?").run(row.id);}
 
-/* ---- scratch cards: one kind, a pack of 30 per level-up, one card a day ---- */
-d=await api('/api/promo',null,'a');ok(d.status===200&&d.scratch.unscratched===0&&d.scratch.total===0,'no cards at the start, no daily card, no deposit cards');
+/* ---- scratch cards: given by recharges, one card a day ---- */
+d=await api('/api/promo',null,'a');ok(d.status===200&&d.scratch.unscratched>=30*d.scratch.level&&d.scratch.levelCards===30,'every VIP level reached gives 30 cards (level '+d.scratch.level+': '+d.scratch.unscratched+')');
+d=await api('/api/promo',null,'a');{const n=d.scratch.unscratched;d=await api('/api/promo',null,'a');ok(d.scratch.unscratched===n,'level cards are paid only once');}
+db.prepare('DELETE FROM scratch_cards WHERE user_id=?').run(row.id);d=await api('/api/promo',null,'a');ok(d.scratch.unscratched===0,'(level packs already paid are not paid again)');
 const L0=d.scratch.level,M0=SCR_MAX[L0-1];ok(d.scratch.max===M0&&d.scratch.tiers.length===7&&d.scratch.tiers[0][0]===0.1&&d.scratch.tiers[6][1]===M0&&d.scratch.tiers.map(t=>t[2]).join()==='cash,bonus,cash,bonus,cash,bonus,cash','prize steps CASH/BONUS alternate, 0.1 to '+M0);
-{const P=require('../promo');ok(P.PACK===30,'30 cards per pack');
+{const P=require('../promo');ok(P.packFor(99)===0&&P.packFor(100)===2&&P.packFor(499)===4&&P.packFor(500)===6&&P.packFor(1000)===10&&P.packFor(10000)===50&&P.packFor(99999)===50,'scratch cards by recharge: under 100 none, 100 = 2, 500 = 6, 10000 = 50');
  for(const L of [1,2,3]){let both=0;for(let i=0;i<4000;i++){const c=P.drawCard(L);if(c.cash&&c.bonus)both++;ok(c.cash+c.bonus>0,'every card has a prize');}ok(both===0,'low levels show a single prize per card (level '+L+')');}
  for(const L of [5,10]){let both=0,N=6000;for(let i=0;i<N;i++){const c=P.drawCard(L);if(c.cash&&c.bonus)both++;const m=SCR_MAX[L-1]*10;ok(c.cash<=m&&c.bonus<=m&&c.cash+c.bonus>=1,'prizes stay within the level maximum');}ok(Math.abs(both/N-P.BOTH_P[L-1])<.04,'high levels show both prizes on some cards (level '+L+': '+(both/N*100).toFixed(0)+'%)');}}
 {const g2=await api('/api/guest',{accepted:true,device:'c0ffee00c0ffee00c0ffee00c0ffee22'},'b');ok(g2.status===201,'second account');const r2=db.prepare('SELECT id FROM users WHERE uid=?').get(g2.user.uid).id;
- d=await api('/api/promo',null,'b');ok(d.scratch.unscratched===0,'a new account gets no cards');const LV=(await api('/api/me',null,'b')).levels;
- d=await api('/api/promo/scratch',{},'b');ok(d.status===409,'cannot scratch without cards');
- d=await api('/api/admin/grant',{userId:r2,amount:LV[2].need,reason:'Automated isolated test allowance'},'admin');ok(d.status===200,'grant to reach level 3');
- d=await api('/api/promo',null,'b');ok(d.scratch.level===3&&d.scratch.unscratched===60&&d.scratch.total===60,'two level-ups = two packs of 30 ('+d.scratch.unscratched+')');ok(d.scratch.canScratch&&!d.scratch.dailyDone,'a card can be scratched today');
- d=await api('/api/promo',null,'b');ok(d.scratch.unscratched===60,'levels are never paid twice');
- const bal0=(await api('/api/me',null,'b')).user.balance;
- d=await api('/api/promo/scratch',{},'b');ok(d.status===200&&((d.cash>=.1)!==(d.bonus>=.1))&&d.cash<=SCR_MAX[2]&&d.bonus<=SCR_MAX[2],'a level-3 card shows ONE prize');ok(d.left===59,'59 cards left');
+ d=await api('/api/promo',null,'b');ok(d.scratch.unscratched===30*d.scratch.level&&Array.isArray(d.scratch.ladder)&&d.scratch.ladder[0][0]===100,'a new account gets the 30 cards of its level; the recharge ladder starts at 100');
+ db.prepare('DELETE FROM scratch_cards WHERE user_id=?').run(r2);d=await api('/api/promo/scratch',{},'b');ok(d.status===409,'cannot scratch without cards');
+ {const L=(await api('/api/me',null,'b')).levels;d=await api('/api/admin/grant',{userId:r2,amount:L[2].need,reason:'Automated isolated test allowance'},'admin');ok(d.status===200,'admin grant');}
+ d=await api('/api/promo',null,'b');ok(d.scratch.level>=3&&d.scratch.unscratched===require('../promo').packFor(((await api('/api/me',null,'b')).levels[2].need))+30*(d.scratch.level-1),'an admin grant gives recharge cards, and each new VIP level gives 30 ('+d.scratch.unscratched+')');db.prepare('DELETE FROM scratch_cards WHERE user_id=?').run(r2);
+ /* an approved deposit of 500 gives 6 cards; 99 gives none */
+ for(const [amt,cards] of [[99,0],[500,6]]){db.prepare("INSERT INTO payment_requests(user_id,kind,amount,details,status,created) VALUES(?, 'deposit',?,'ref','pending',?)").run(r2,amt,Date.now());
+  const rid=db.prepare("SELECT id FROM payment_requests WHERE kind='deposit' AND user_id=? ORDER BY id DESC").get(r2).id;
+  d=await api('/api/admin/request/resolve',{id:rid,decision:'approve',note:''},'admin');ok(d.status===200,'deposit '+amt+' approved');
+  d=await api('/api/promo',null,'b');ok(d.scratch.unscratched===(amt===99?0:cards),'deposit of '+amt+' gives '+cards+' cards ('+d.scratch.unscratched+')');}
+ d=await api('/api/promo',null,'b');ok(d.scratch.unscratched===6&&d.scratch.total===6&&d.scratch.canScratch&&!d.scratch.dailyDone,'a card can be scratched today');
+ const bal0=(await api('/api/me',null,'b')).user.balance;const LV3=d.scratch.level;
+ d=await api('/api/promo/scratch',{},'b');ok(d.status===200&&((d.cash>=.1)!==(d.bonus>=.1)||LV3>=4)&&d.cash<=SCR_MAX[LV3-1]&&d.bonus<=SCR_MAX[LV3-1],'a card shows prizes within the level maximum');ok(d.left===5,'5 cards left');
  const b1=(await api('/api/me',null,'b')).user.balance;ok(b1===bal0+Math.floor(d.cash+1e-9),'only whole VC of a cash prize is paid at once');
  d=await api('/api/promo/scratch',{},'b');ok(d.status===409,'only one card per day');
- d=await api('/api/promo',null,'b');ok(d.scratch.dailyDone&&!d.scratch.canScratch&&d.scratch.unscratched===59,'the window shows the daily limit');
+ d=await api('/api/promo',null,'b');ok(d.scratch.dailyDone&&!d.scratch.canScratch&&d.scratch.unscratched===5,'the window shows the daily limit');
  db.prepare('UPDATE scratch_cards SET created=created-86400000*40 WHERE user_id=?').run(r2);db.prepare('UPDATE scratch_cards SET scratched=scratched-86400000 WHERE user_id=? AND scratched IS NOT NULL').run(r2);
- d=await api('/api/promo',null,'b');ok(d.scratch.unscratched===59&&d.scratch.canScratch,'next day: cards never expire, one more can be scratched');
- d=await api('/api/promo/scratch',{},'b');ok(d.status===200&&d.left===58,'the next day card works');}
+ d=await api('/api/promo',null,'b');ok(d.scratch.unscratched===5&&d.scratch.canScratch,'next day: cards never expire, one more can be scratched');
+ d=await api('/api/promo/scratch',{},'b');ok(d.status===200&&d.left===4,'the next day card works');
+ /* VIP gifts: fixed amount by level; VIP 1 = 5 / 10 / 15, then it grows */
+ {const v=(await api('/api/promo',null,'b')).vip;ok(v.gifts.length===3&&v.gifts.every(x=>['wait','ready'].includes(x.state)),'each VIP gift has exactly one state, never locked');
+  ok(v.level>1||(v.gifts[0].amount===5&&v.gifts[1].amount===10&&v.gifts[2].amount===15),'VIP 1 gifts are 5 / 10 / 15 ('+v.gifts.map(x=>x.amount)+')');
+  const G=require('../promo').GIFTS;for(const k of ['daily','weekly','monthly'])ok(G[k].every((x,i)=>i===0||x>G[k][i-1]),k+' gifts rise with every VIP level');
+  const dg=v.gifts[0];ok(dg.state==='ready'&&dg.when==='Every day','the daily gift is open today');
+  {const d0=Math.floor((Date.now()+5*3600000)/86400000),dow=(d0+4)%7,md=new Date(Date.now()+5*3600000).getUTCDate();
+   ok(v.gifts[1].state===(dow===5?'ready':'wait')&&v.gifts[1].when==='Every Friday','the weekly gift only opens on Friday (today dow '+dow+')');
+   ok(v.gifts[2].state===(md===1?'ready':'wait')&&v.gifts[2].when==='On the 1st of every month','the monthly gift only opens on the 1st (today '+md+')');
+   if(v.gifts[1].state==='wait'){d=await api('/api/promo/vip',{kind:'weekly'},'b');ok(d.status===409,'weekly cannot be collected on other days');ok(v.gifts[1].waitMs>0&&v.gifts[1].waitMs<=7*86400000,'weekly counts down to Friday');}
+   if(v.gifts[2].state==='wait'){d=await api('/api/promo/vip',{kind:'monthly'},'b');ok(d.status===409,'monthly cannot be collected on other days');ok(v.gifts[2].waitMs>0&&v.gifts[2].waitMs<=31*86400000,'monthly counts down to the 1st');}
+   for(const k of ['weekly','monthly']){const g=v.gifts[k==='weekly'?1:2];if(g.state==='ready'){d=await api('/api/promo/vip',{kind:k},'b');ok(d.status===200&&d.amount===g.amount,k+' collected on its day');d=await api('/api/promo/vip',{kind:k},'b');ok(d.status===409,k+' only once on its day');}}
+   /* the Friday / 1st rules for any date */
+   for(const [wd,md2] of [[5,1],[0,15]]){db.prepare("INSERT OR REPLACE INTO settings(key,value) VALUES('vip_week_day',?)").run(String(wd));db.prepare("INSERT OR REPLACE INTO settings(key,value) VALUES('vip_month_day',?)").run(String(md2));
+     const vv=(await api('/api/promo',null,'b')).vip;ok(vv.gifts[1].when==='Every '+['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][wd],'weekly day setting '+wd);}
+   db.prepare("DELETE FROM settings WHERE key IN ('vip_week_day','vip_month_day')").run();}
+  d=await api('/api/promo/vip',{kind:'daily'},'b');ok(d.status===200&&d.amount===dg.amount,'daily gift collected ('+dg.amount+')');
+  const v2=(await api('/api/promo',null,'b')).vip;ok(v2.gifts[0].state==='wait'&&v2.gifts[0].collectedToday&&v2.gifts[0].waitMs>0&&v2.gifts[0].waitMs<=86400000,'then it waits for the next day');
+  d=await api('/api/promo/vip',{kind:'daily'},'b');ok(d.status===409,'cannot collect twice');
+  db.prepare("UPDATE vip_state SET last=last-86400000-1000 WHERE user_id=?").run(r2);
+  const v3=(await api('/api/promo',null,'b')).vip;ok(v3.gifts[0].state==='ready','the next day it is ready again ('+v3.gifts[0].state+')');}
+ /* weekly / monthly cards: real money only */
+ d=await api('/api/promo/card/buy',{plan:'weekly'},'b');ok(d.status===409&&/payment method/i.test(JSON.stringify(d)),'buying a card with VC is closed (no payment method yet)');}
 /* tenth-VC piggy: release 25% of the wager */
 {const g0=await api('/api/piggy',null,'b');ok(g0.locked+g0.ready>=0,'piggy readable');}
 d=await api('/api/promo/checkin',{},'a');ok(d.status===200&&d.amount>0,'check-in goes to the piggy bank');const ci=d.amount;

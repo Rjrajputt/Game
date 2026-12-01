@@ -17,12 +17,17 @@ const off=()=>`<p class="pm-note">Promotions are switched off right now.</p>`;
 const wagerNote=()=>`<p class="pm-note">Promotional VC must be played ${P.wagerX}× before it can be withdrawn. Prizes are virtual coins.</p>`;
 async function act(path,body,after){try{const d=await api(path,body,crypto.randomUUID());if(d.balance!=null)setBalance(d.balance,true);toast('+'+fm(d.amount||d.prize||d.now||0)+' VC stored in your Piggy Bank 🐷');if(window.Piggy)Piggy.refresh();await after(d)}catch(e){toast(e.message)}}
 
+const cd=ms=>{const s=Math.max(0,Math.ceil(ms/1000)),d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60),x=s%60;return d>0?d+'d '+h+'h '+String(m).padStart(2,'0')+'m':String(h).padStart(2,'0')+':'+String(m).padStart(2,'0')+':'+String(x).padStart(2,'0')};
 async function vip(){
-  await load();if(!P.on)return shell('VIP Gift',off());const v=P.vip,names={daily:'Daily Bonus',weekly:'Weekly Bonus',monthly:'Monthly Bonus'};
-  shell(`VIP ${v.level} Gift`,`<p class="pm-sub">${v.level<2?'Reach VIP 2 to unlock gifts. Your level rises as you deposit.':'Keep playing: a higher VIP level means bigger gifts'}</p>
-   <div class="pm-3">${v.gifts.map(g=>`<div class="pm-gift ${g.kind}"><b>${names[g.kind]}</b><i>🎁</i><strong>${fm(g.amount)} VC</strong>
-     <button class="pm-btn" data-g="${g.kind}" ${g.amount&&!g.claimed?'':'disabled'}>${!g.amount?'LOCKED':g.claimed?'COLLECTED':'COLLECT'}</button><small>${g.claimed?'Resets in '+hms(g.resetAt-Date.now()):'Available now'}</small></div>`).join('')}</div>${wagerNote()}`);
+  await load();if(!P.on)return shell('VIP Gift',off());const v=P.vip,names={daily:'Daily Bonus',weekly:'Weekly Bonus',monthly:'Monthly Bonus'},per={daily:'24 hours',weekly:'7 days',monthly:'30 days'};
+  const btn=g=>g.state==='locked'?'<button class="pm-btn" disabled>LOCKED</button>':g.state==='wait'?(g.collectedToday?`<button class="pm-btn" disabled>COLLECTED</button>`:`<button class="pm-btn" disabled data-cd="${g.waitMs}">OPENS IN <span>${cd(g.waitMs)}</span></button>`):g.state==='empty'?'<button class="pm-btn" disabled>PLAY TO EARN</button>':'<button class="pm-btn" data-g="'+g.kind+'">COLLECT</button>';
+  const note=g=>g.state==='locked'?'Deposit to reach VIP 1':g.state==='wait'?(g.collectedToday?'Next gift in '+cd(g.waitMs):`Not open today`):`Open now \u2013 collect today`;
+  shell(`VIP ${v.level} Gift`,`<p class="pm-sub">Each gift opens on its own day: daily every day, weekly every Friday, monthly on the 1st. Collect it on that day. A higher VIP level means bigger gifts.</p>
+   <div class="pm-3">${v.gifts.map(g=>`<div class="pm-gift ${g.kind}"><b>${names[g.kind]}</b><i>🎁</i><strong>${fm(g.state==='locked'?g.cap||0:g.amount)} VC</strong>${btn(g)}<small>${note(g)}</small><small class="pm-s2">${g.when||'Every '+per[g.kind]}</small></div>`).join('')}</div>${wagerNote()}`);
   ov.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{b.disabled=true;act('/api/promo/vip',{kind:b.dataset.g},vip)});
+  const els=[...ov.querySelectorAll('[data-cd]')];
+  if(els.length){const t1=Date.now(),ends=els.map(e=>t1+ +e.dataset.cd);
+    const tm=setInterval(()=>{if(!ov||!document.body.contains(els[0])){clearInterval(tm);return}let fin=false;els.forEach((e,i)=>{const l=ends[i]-Date.now();if(l<=0)fin=true;else e.querySelector('span').textContent=cd(l)});if(fin){clearInterval(tm);vip()}},1000)}
 }
 async function bonus(){
   await load();if(!P.on)return shell('Free Bonus',off());const t=P.tasks,ck=P.checkin;
@@ -35,19 +40,27 @@ async function bonus(){
 async function checkin(){
   await load();if(!P.on)return shell('Daily Check-in',off());const ck=P.checkin;
   shell('DAILY CHECK-IN',`<div class="pm-ck"><b>DAY ${Math.min(ck.done+(ck.today?0:1),7)} OF 7 · ${ck.streak} DAY STREAK</b><div class="pm-ckg">${ck.rewards.map((v,i)=>`<div class="${i<ck.done?'done':i===ck.done&&!ck.today?'now':''}"><small>Day ${i+1}</small><span>${i<ck.done?'✓':fm(v)}</span></div>`).join('')}</div><button class="pm-btn big" id="pm-ck" ${ck.today?'disabled':''}>${ck.today?'CHECKED IN · BACK IN '+hms(ck.resetAt-Date.now()):'CHECK IN · +'+fm(ck.next)+' VC'}</button></div>
+   <hr class="pm-hr"><div class="pm-quick"><button data-pk="vip"><i>\u{1F451}</i>VIP Gift</button><button data-pk="bonus"><i>\u{1F381}</i>Free Bonus</button><button data-pk="scratch"><i>\u{1F39F}\uFE0F</i>Scratch</button><button data-pk="cards"><i>\u{1F4C5}</i>Cards</button></div>
    <hr class="pm-hr"><p class="pm-sub">Have a promo code?</p><div class="pm-code"><input id="pm-code" maxlength="20" placeholder="Promo code" autocomplete="off" autocapitalize="characters"><button class="pm-btn" id="pm-cgo">REDEEM</button></div>${wagerNote()}`);
+  ov.querySelectorAll('[data-pk]').forEach(b=>b.onclick=()=>{const k=b.dataset.pk;try{sfx.click?.()}catch{};window.openPromo(k)});
+  ov.querySelectorAll('[data-pk]').forEach(b=>b.onclick=()=>{const k=b.dataset.pk;try{sfx.click&&sfx.click()}catch{};window.openPromo(k)});
   ov.querySelector('#pm-ck').onclick=e=>{e.currentTarget.disabled=true;act('/api/promo/checkin',{},checkin)};
   ov.querySelector('#pm-cgo').onclick=e=>{const v=ov.querySelector('#pm-code').value.trim();if(!v){toast('Enter a promo code.');return}e.currentTarget.disabled=true;act('/api/promo/code',{code:v},checkin)};
 }
 async function scratch(){if(window.ScratchUI)return ScratchUI.open()}
+function noMethod(){
+  const d=document.createElement('div');d.className='pp-dlg';d.setAttribute('role','alertdialog');d.setAttribute('aria-modal','true');
+  d.innerHTML='<div class="pp-db"><button class="pp-dx" aria-label="Close">\u2715</button><h3>Payment not available</h3><p class="pp-p">No payment method is available for now.<br>JazzCash and EasyPaisa will be added later.</p><button class="pp-go" id="nm-ok">OK</button></div>';
+  const shut=()=>d.remove();d.onclick=e=>{if(e.target===d)shut()};d.querySelector('.pp-dx').onclick=shut;d.querySelector('#nm-ok').onclick=shut;document.body.appendChild(d);
+}
 async function cards(){
   await load();if(!P.on)return shell('Cards',off());const c=P.cards;
   shell('Weekly & Monthly Cards',`<div class="pm-2">${c.plans.map(p=>{const mine=c.mine.find(x=>x.plan===p.id&&x.running);
     return `<div class="pm-plan ${p.id}"><em>${p.id==='weekly'?'7 days':'30 days'}</em><b>${p.name}</b><strong>${fm(p.total)} VC</strong><ul><li>Get ${fm(p.now)} VC now</li><li>Get ${fm(p.daily)} VC a day for ${p.days} days</li></ul>
      ${mine?`<button class="pm-btn" data-cl="${mine.id}" ${mine.canClaim?'':'disabled'}>${mine.canClaim?'COLLECT '+fm(p.daily)+' VC':mine.today?'COLLECTED TODAY':'STARTS TOMORROW'}</button><small>${mine.claimed}/${p.days} collected</small>`
-     :`<button class="pm-btn buy" data-buy="${p.id}">BUY FOR ${fm(p.price)} VC</button><small>Price ${fm(p.price)} · returns ${fm(p.total)} VC over ${p.days} days</small>`}</div>`}).join('')}</div>
-   <p class="pm-note">Cards are optional. The daily VC is collected once per day (Pakistan time), starting the day after you buy, and must be played ${P.wagerX}× before withdrawing. Missed days are not carried over.</p>`);
-  ov.querySelectorAll('[data-buy]').forEach(b=>b.onclick=()=>{b.disabled=true;act('/api/promo/card/buy',{plan:b.dataset.buy},cards)});
+     :`<button class="pm-btn buy" data-buy="${p.id}">BUY</button><small>Rs ${fm(p.price)} · returns ${fm(p.total)} VC over ${p.days} days</small>`}</div>`}).join('')}</div>
+   <p class="pm-note">Cards are bought with real money only (JazzCash and EasyPaisa coming soon). The daily VC is collected once per day (Pakistan time), starting the day after you buy, and must be played ${P.wagerX}× before withdrawing. Missed days are not carried over.</p>`);
+  ov.querySelectorAll('[data-buy]').forEach(b=>b.onclick=()=>noMethod());
   ov.querySelectorAll('[data-cl]').forEach(b=>b.onclick=()=>{b.disabled=true;act('/api/promo/card/claim',{id:+b.dataset.cl},cards)});
 }
 
@@ -126,7 +139,7 @@ async function profile(){
       <div class="pp-mid"><button class="pp-av" id="pp-av" aria-label="Change picture"><span class="pp-img">${avatarHTML(s.avatar,letter)}</span><em>Edit</em></button>
        <div class="pp-in"><div class="pp-vip">VIP${s.level}</div><small>${esc(s.levelName)}</small>
         <div class="pp-id">ID: <b>${s.uid}</b></div>
-        <div class="pp-pw">Password: ${pw?`<b id="pp-pwv">${showPw?esc(pw):'\u2022'.repeat(Math.min(pw.length,10))}</b><button id="pp-eye" type="button" aria-label="${showPw?'Hide':'Show'} password">${showPw?'\u{1F648}':'\u{1F441}'}</button><button id="pp-cp" type="button" aria-label="Copy password">\u29C9</button>`:'<span class="pp-ask">Ask Customer Service for a new password</span>'}</div></div></div></section><div class="pp-right"><div class="pp-rows"><div class="pp-grp">${row('Deposited',fm(s.deposited)+' VC')}${row('Winnings',fm(s.winnings)+' VC')}${row('Game wallet',fm(s.cash)+' VC')}${row('Bonus',fm(s.bonus)+' VC')}</div>${s.wager>0?row('Wager left',fm(s.wager)+' VC'):''}${contact('Phone',s.mobile?esc(s.mobile)+(s.mobileVerified?' ✓':'<small>not verified</small>'):'<small>not linked</small>','phone',s.mobile?'CHANGE':'BIND')}${contact('Email',s.emailState==='none'?'<small>not linked</small>':esc(s.email)+(s.emailState==='verified'?' ✓':'<small>not verified</small>'),'email',s.emailState==='none'?'BIND':s.emailState==='unverified'?'VERIFY':'')}</div>
+        <div class="pp-pw">Password: ${pw?`<b id="pp-pwv">${showPw?esc(pw):'\u2022'.repeat(Math.min(pw.length,10))}</b><button id="pp-eye" type="button" aria-label="${showPw?'Hide':'Show'} password">${showPw?'\u{1F648}':'\u{1F441}'}</button><button id="pp-cp" type="button" aria-label="Copy password">\u29C9</button>`:'<span class="pp-ask">Ask Customer Service for a new password</span>'}</div></div></div></section><div class="pp-right"><div class="pp-rows"><div class="pp-grp">${row('Deposited',fm(s.deposited)+' VC')}${row('Winnings',fm(s.winnings)+' VC')}${row('Game wallet',fm(s.cash)+' VC')}${row('Bonus',fm(s.bonus)+' VC')}</div>${s.wager>0?row('Wager left',fm(s.wager)+' VC'):''}</div>
      <button class="pp-out" id="pp-out">LOG OUT</button></div></div></aside>`;
     ov.querySelector('.pp-x').onclick=close;
     ov.querySelector('#pp-out').onclick=async()=>{try{await api('/api/logout',{});kvSet('velvet-auto','0');location.reload()}catch(e){toast(e.message)}};

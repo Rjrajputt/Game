@@ -115,7 +115,7 @@ const Music=(()=>{
       lead:{p:['x.x.x...x..x....','..x...xx..x.x...'],w:'triangle',v:.1,oct:12,d:1.6,src:'scale',cut:3400,hold:.3}}
   };
   /* themes for the ten newer games: each reuses a base groove with its own key, tempo and mode */
-  [['mines','plinko',48,[0,3,5,7,10],98,101],['tower','dragon',55,[0,2,4,7,9],104,103],['hilo','trio',50,[0,2,3,5,7,8,10],76,107],['dice','chicken',57,[0,2,4,5,7,9,11],122,109],['limbo','crash',52,[0,2,4,7,9],132,113],['coin','lobby',53,[0,2,4,7,9],100,127],['wheel','roulette',58,[0,2,4,5,7,9,11],118,131],['keno','updown',51,[0,2,4,7,9],108,137],['scratch','lobby',62,[0,4,7,9],112,139],['fruit','safari',60,[0,2,4,7,9],124,149]]
+  [['mines','plinko',48,[0,3,5,7,10],98,101],['tower','dragon',55,[0,2,4,7,9],104,103],['limbo','crash',52,[0,2,4,7,9],132,113],['coin','lobby',53,[0,2,4,7,9],100,127],['keno','updown',51,[0,2,4,7,9],108,137],['scratch','lobby',62,[0,4,7,9],112,139],['fruit','safari',60,[0,2,4,7,9],124,149]]
     .forEach(([id,base,root,scale,bpm,seed])=>{THEMES[id]=Object.assign({},THEMES[base],{root,bpm,seed})});
   /* v13 casino games */
   [['andar','trio',50,[0,2,3,5,7,8,10],84,131],['baccarat','blackjack',48,[0,2,4,5,7,9,11],80,137],['sicbo','dragon',52,[0,2,4,7,9],96,139],['poker','trio',55,[0,2,4,5,7,9,11],92,149]]

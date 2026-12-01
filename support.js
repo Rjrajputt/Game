@@ -4,7 +4,10 @@
 const crypto = require('crypto'), fs = require('fs'), path = require('path'), express = require('express');
 const { rateLimit } = require('express-rate-limit');
 
+const WA = '0321 9259050';
 const CATEGORIES = [
+  { id: 'human', icon: '🙋', label: 'Talk to an agent', blurb: 'A real person replies in this chat',
+    guide: 'Thank you for contacting Sitara Royale. 🙏\n\nAn agent will be here shortly. There is nothing to worry about: your money and your account are safe.\n\nWhile you wait, please write what happened in one message (amounts, dates, a photo with the 📷 button if it helps). We will answer right here in this chat.\n\nPlease never send your password or transaction password. Urgent? WhatsApp: ' + WA },
   { id: 'deposit', icon: '💳', label: 'Deposit problem', blurb: 'Money sent but VC not added',
     guide: 'Deposit problem\n\nPlease send us in this chat:\n1) The amount you sent\n2) How you paid (Easypaisa / JazzCash / bank)\n3) The transaction ID (TID) from the payment message\n4) A screenshot of the payment (use the 📷 button)\n5) The time you paid\n\nWe check every deposit by hand and reply here.' },
   { id: 'withdraw', icon: '🏦', label: 'Withdrawal problem', blurb: 'Request waiting or rejected',
@@ -19,6 +22,8 @@ const CATEGORIES = [
     guide: 'Login or email problem\n\nFirst try “Forgot password” on the sign-in screen (we email you a 6-digit code). Also check the Spam folder.\n\nIf that does not work, tell us:\n1) The email address you registered with\n2) What happens when you try to sign in, or the error you see\n3) If you lost access to that email, send ID card front and back plus a selfie holding the card.' },
   { id: 'agent', icon: '🤝', label: 'Agent / commission question', blurb: 'Invites and commission',
     guide: 'Agent / commission\n\nTell us the ID of the friend you invited, the date they registered, and the amount of their first deposit. Commission is paid on a first deposit of the minimum amount or more, once per invited player.' },
+  { id: 'feedback', icon: '💡', label: 'Feedback & suggestions', blurb: 'Ideas, problems and things that look wrong',
+    guide: 'Thank you for helping us make Sitara Royale better. Your message goes straight to the team and we read every one. If you want to add more, write it here.' },
   { id: 'other', icon: '💬', label: 'Something else', blurb: 'Any other question', guide: 'Tell us what you need help with and we will reply here.\n\nPlease never send your password or transaction password.' }
 ];
 const CAT = Object.fromEntries(CATEGORIES.map(c => [c.id, c]));
@@ -51,6 +56,7 @@ CREATE TABLE IF NOT EXISTS support_files(id TEXT PRIMARY KEY,user_id INTEGER NOT
     db.prepare('INSERT INTO support_files(id,user_id,mime,size,created) VALUES(?,?,?,?,?)').run(id, req.user.id, mime, req.body.length, Date.now());
     res.json({ id });
   }));
+  app.locals.supportFile = id => { const f = /^[a-f0-9]{32}$/.test(String(id)) ? db.prepare('SELECT * FROM support_files WHERE id=?').get(id) : null; return f ? { row: f, path: path.join(FILES, f.id) } : null; };
   app.get('/secure/support/:id', auth, (req, res, next) => {
     const f = /^[a-f0-9]{32}$/.test(req.params.id) ? db.prepare('SELECT * FROM support_files WHERE id=?').get(req.params.id) : null;
     if (!f || (req.user.role !== 'admin' && f.user_id !== req.user.id)) return res.status(404).json({ error: 'Not found.' });
@@ -104,6 +110,8 @@ CREATE TABLE IF NOT EXISTS support_files(id TEXT PRIMARY KEY,user_id INTEGER NOT
     const hour = Date.now() - 3600000;
     if (db.prepare("SELECT COUNT(*) n FROM support_messages m JOIN support_threads t ON t.id=m.thread_id WHERE t.user_id=? AND m.sender='user' AND m.created>?").get(req.user.id, hour).n >= 60) fail('You are sending too fast. Wait a little.', 429);
     const id = addMsg(t.id, 'user', req.user.id, text, fileId);
+    if (t.category === 'human' && !db.prepare("SELECT 1 FROM support_messages WHERE thread_id=? AND sender='system' AND body LIKE 'We got your message%'").get(t.id) && db.prepare("SELECT COUNT(*) n FROM support_messages WHERE thread_id=? AND sender='user'").get(t.id).n === 1)
+      addMsg(t.id, 'system', null, 'We got your message. ✅ An agent will be with you shortly. Please stay in this chat; you will see the reply here and a red dot on the Menu.');
     db.prepare("UPDATE support_threads SET updated=?,admin_unread=admin_unread+1,status='open' WHERE id=?").run(Date.now(), t.id);
     return { ok: true, id };
   }));

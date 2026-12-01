@@ -1,4 +1,5 @@
 'use strict';
+process.env.REQUIRE_BINDING=process.env.REQUIRE_BINDING||'1';
 /* v47: owner deletes a Refer & Earn account, number can be used again. Run: node tests/v47.js */
 const assert=require('node:assert/strict'),fs=require('fs'),path=require('path'),{spawn,spawnSync}=require('child_process'),{randomUUID}=require('crypto'),Database=require('better-sqlite3');
 const root=path.resolve(__dirname,'..'),file=path.join(root,'.cache','v47.sqlite');fs.mkdirSync(path.dirname(file),{recursive:true});for(const x of [file,file+'-wal',file+'-shm'])try{fs.unlinkSync(x)}catch{}

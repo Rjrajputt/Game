@@ -8,6 +8,14 @@ const loadVers=()=>verP||(verP=fetch('/api/assets',{cache:'no-store'}).then(r=>r
 const srcKey=p=>{const m=/^\/art\/s\/([^?]+)/.exec(p);return m?'/art/'+m[1]:p.split('?')[0]};
 const withVer=list=>list.map(p=>[p,String((vers&&vers[srcKey(p)])||'0')]);
 const missing=list=>{try{return JSON.parse(NATIVE().missing(JSON.stringify(withVer(list))))}catch{return[]}};
+/* v61: a small ledger on the phone remembers "this game's pictures are stored" (per picture version), so a game never asks again,
+   even if the phone's own check is slow or a picture cannot be downloaded. A failed attempt is retried at most once a day. */
+const LK='velvet-dl2';
+const ledger=()=>{try{return JSON.parse(localStorage.getItem(LK)||'{}')||{}}catch{return{}}};
+const hash=str=>{let h=5381;for(let i=0;i<str.length;i++)h=((h<<5)+h+str.charCodeAt(i))|0;return (h>>>0).toString(36)+str.length};
+const sigOf=list=>hash(list.map(p=>p+'@'+String((vers&&vers[srcKey(p)])||'0')).sort().join('|'));
+const isDone=(id,list)=>{const e=ledger()[id];return !!e&&e.s===sigOf(list)&&(e.ok||Date.now()-e.t<864e5)};
+const markDone=(id,list,ok)=>{try{const l=ledger();l[id]={s:sigOf(list),ok:!!ok,t:Date.now()};localStorage.setItem(LK,JSON.stringify(l))}catch{}};
 /* every picture a game needs on its first open */
 const SLOT_IMG=id=>(window.slotArt?window.slotArt(id):[]);
 const GAME_FILES={
@@ -41,16 +49,16 @@ window.openGame=function(id,resume){
   const go=()=>orig(id,resume);
   if(resume||!NATIVE())return go();
   const files0=filesFor(id);if(!files0.length)return go();let files=files0;
-  if(vers){files=known(files0);const need=missing(files);if(!need.length)return go();return fetchThenOpen(id,need,go)}
+  if(vers){files=known(files0);if(isDone(id,files))return go();const need=missing(files);if(!need.length){markDone(id,files,true);return go()}return fetchThenOpen(id,need,go,files)}
   if(busy.has(id))return;
   busy.add(id);
-  loadVers().then(v=>{busy.delete(id);if(!v)return go();files=known(files0);const need=missing(files);if(!need.length)return go();fetchThenOpen(id,need,go)});
+  loadVers().then(v=>{busy.delete(id);if(!v)return go();files=known(files0);if(isDone(id,files))return go();const need=missing(files);if(!need.length){markDone(id,files,true);return go()}fetchThenOpen(id,need,go,files)});
 };
-function fetchThenOpen(id,need,go){
+function fetchThenOpen(id,need,go,all){
   if(busy.has(id))return;busy.add(id);
   const ring=showRing(id);ring.set(0);
   run(need,(d,t)=>ring.set(d/t)).then(ok=>{
-    ring.set(1);setTimeout(()=>{ring.end();busy.delete(id);if(!ok&&window.toast)toast('Some pictures could not download — opening anyway.');go()},ok?160:0);
+    markDone(id,all||need,ok);ring.set(1);setTimeout(()=>{ring.end();busy.delete(id);if(!ok&&window.toast)toast('Some pictures could not download — opening anyway.');go()},ok?160:0);
   });
 }
 /* first start: a short lobby pack (tiles + banners) so the lobby itself is instant afterwards */
@@ -70,9 +78,11 @@ function packBar(){
 async function lobbyPack(){
   if(!NATIVE())return;
   const v=await loadVers();if(!v)return;
-  const need=missing(lobbyList());if(!need.length)return;
+  const all=known(lobbyList());if(isDone('_lobby',all))return;
+  const need=missing(all);if(!need.length){markDone('_lobby',all,true);return}
   const bar=need.length>=6?packBar():null;
-  await run(need,(d,t)=>bar&&bar.set(d/t));
+  const ok=await run(need,(d,t)=>bar&&bar.set(d/t));
+  markDone('_lobby',all,ok);
   bar&&bar.end();
 }
 const start=()=>setTimeout(()=>{lobbyPack().catch(()=>{})},1200);

@@ -1,4 +1,5 @@
 'use strict';
+process.env.REQUIRE_BINDING=process.env.REQUIRE_BINDING||'1';
 /* v45: phone OTP with growing delay, Refer & Earn account, two-level bet commission, no deposit commission,
    withdrawal holds / freezes / pause, new default limits. Run: node tests/v45.js */
 const assert=require('node:assert/strict'),fs=require('fs'),path=require('path'),{spawn,spawnSync}=require('child_process'),{randomUUID}=require('crypto'),Database=require('better-sqlite3');

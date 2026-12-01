@@ -55,7 +55,7 @@ window.closePage=()=>{if(!$('#page-screen')||$('#page-screen').classList.contain
 window.openWallet=t=>{tab=t||'deposit';sel={amt:0,acc:0};return go('wallet')};
 window.openMember=()=>window.openProfilePopup&&openProfilePopup();
 const PAGES={};
-const PORTRAIT_PAGES=new Set(['wallet','cwd','sellers']);
+const PORTRAIT_PAGES=new Set(['wallet','cwd','sellers','bank','security']);
 async function render(){
   const cur=stack[stack.length-1];if(!cur)return;
   document.body.classList.toggle('in-chat',cur.name==='chat');if(cur.name!=='chat')clearInterval(typeof chatTimer==='undefined'?0:chatTimer);const sc=screen();setNav(NAVOF[cur.name]||(stack[0]&&NAVOF[stack[0].name])||'');
@@ -178,7 +178,7 @@ PAGES.security=async sc=>{
 /* ---------- Refer & Earn (rail tabs: Chips Store · How To Earn · Commission · Ranking · Members · Templates) ---------- */
 const inviteUrl=A=>(A.shareUrl||location.origin).replace(/\/+$/,'')+'/r/'+A.code;
 let rfTab='commission',rfSub='bet',rfMem='players',rfTpl=0,rfSlide=0,rfQ='',rfOpenQ=false,rfAcc=0,rfAmt=0;
-const RF_ALL=[['store','Chips Store'],['how','How To Earn'],['commission','Commission','HOT'],['ranking','Ranking'],['members','Members'],['templates','Templates']];
+const RF_ALL=[['store','Chips Store'],['commission','Commission','HOT'],['members','My Team'],['ranking','Ranking'],['how','How To Earn'],['templates','Invite']];
 const RF_TABS_FOR=A=>RF_ALL.filter(t=>t[0]!=='store'||A.seller);
 const stack_=(cx,by,n,rx)=>Array.from({length:n},(_,i)=>{const y=by-i*8;return `<ellipse cx="${cx}" cy="${y+5}" rx="${rx}" ry="${rx*.36}" fill="#9a5606"/><ellipse cx="${cx}" cy="${y}" rx="${rx}" ry="${rx*.36}" fill="url(#gcn)" stroke="#a85f08" stroke-width="1.2"/><ellipse cx="${cx}" cy="${y}" rx="${rx*.62}" ry="${rx*.2}" fill="none" stroke="#fff3b8" stroke-width=".9" opacity=".8"/>`}).join('');
 const GFX={
@@ -229,29 +229,81 @@ function rfSlides(A){
    `<div class="rf2-slide rf2-text pic"><div class="sl-pic">${GFX.trophy}</div><div class="sl-tx"><h4>Fair use</h4><p>Only bets by friends who really deposited count. There is no commission on deposits.</p><p>Self-invites, duplicate accounts and farming are not allowed. We check before paying and can remove commission that was earned unfairly.</p><p>Invite honestly: no fake earnings claims. 18+ only, play responsibly.</p></div></div>`
   ];
 }
-function rfHow(A){const sl=rfSlides(A);rfSlide=Math.min(rfSlide,sl.length-1);
-  return `<div class="rf2-panel rf2-hw">${sl[rfSlide]}<div class="rf2-dots">${sl.map((_,i)=>`<button data-rfslide="${i}" class="${i===rfSlide?'on':''}" aria-label="Page ${i+1}"></button>`).join('')}</div></div>
-  <div class="rf2-link"><span>Link:</span><b id="ag-link">${esc(inviteUrl(A))}</b><button id="rf-copy">Copy</button></div>${shareBar(A)}`}
+const RFI={
+ store:'<path d="M4 7h16l-1.5 5H5.5zM6 12v7h12v-7M9 19v-4h6v4"/>',
+ commission:'<circle cx="12" cy="12" r="9"/><path d="M9 9.5c.5-1.2 1.6-1.8 3-1.8 1.7 0 3 .8 3 2.2 0 3-6 1.5-6 4.4 0 1.4 1.3 2.2 3 2.2 1.4 0 2.6-.6 3.1-1.8M12 6v1.7M12 16.3V18"/>',
+ members:'<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14c2.5 0 4.5 2 4.5 5"/>',
+ ranking:'<path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3M12 14v4M8 20h8"/>',
+ how:'<circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 1 1 3.6 2.2c-.8.4-1.2 1-1.2 1.8M12 17v.1"/>',
+ templates:'<path d="M4 5h16v11H9l-5 4z"/>',
+ share:'<circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.2 10.8l7.6-3.6M8.2 13.2l7.6 3.6"/>',
+ wallet:'<path d="M4 7h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM4 7l2-3h10l1 3M16 14h2"/>',
+ bet:'<rect x="3" y="7" width="18" height="12" rx="3"/><path d="M7 7V5M17 7V5M12 10v6M9.5 13h5"/>',
+ up:'<path d="M4 17l6-6 4 4 6-8M15 7h5v5"/>',
+ star:'<path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.4l6.1-.8z"/>',
+ search:'<circle cx="11" cy="11" r="6"/><path d="M16 16l4 4"/>',
+ copy:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
+ send:'<path d="M4 12l16-8-6 16-3-7z"/>'};
+const ri=(k,s=20)=>`<svg class="rf3-i" viewBox="0 0 24 24" width="${s}" height="${s}" aria-hidden="true">${RFI[k]}</svg>`;
+const rfDate=s=>{const m=String(s||'').match(/^(\d{4})-(\d{2})-(\d{2})/);if(!m)return esc(s||'');return new Date(+m[1],+m[2]-1,+m[3]).toLocaleDateString(undefined,{day:'2-digit',month:'short',year:'numeric'})};
+const rfAgo=t=>{if(!t)return '—';const d=Math.floor((Date.now()-t)/86400000),s0=new Date().setHours(0,0,0,0);if(t>=s0)return 'Today';if(t>=s0-86400000)return 'Yesterday';return Math.max(2,Math.floor((s0-t)/86400000)+1)+' days ago'};
+const rfLetter=n=>esc(String(n||'P').trim().charAt(0).toUpperCase()||'P');
+/* one big box: fixed column titles, a body that scrolls, a footer with the totals */
+const rfBox=(cls,head,rows,left,right,empty)=>`<div class="rf3-box"><div class="rf3-th ${cls}">${head.map(h=>`<span>${h}</span>`).join('')}</div><div class="rf3-scroll" tabindex="0">${rows||`<p class="rf3-empty">${empty}</p>`}</div>${rows?'<div class="rf3-fade"></div>':''}<div class="rf3-foot"><span>${left}</span><span>${right}</span></div></div>`;
+function rfHow(A){
+  const l1=A.rates.l1,l2=A.rates.l2,ex=10000,e1=Math.floor(ex*l1/100),e2=Math.floor(ex*l2/100),L=A.limits.cwd;
+  return `<div class="rf3-steps">
+   <div class="rf3-step"><i class="rf3-n">1</i><span class="rf3-ico">${ri('share',22)}</span><h3>Share your link</h3><p>Send your invite link or ID <b>${A.code}</b> to friends on WhatsApp, Facebook or Telegram.</p></div>
+   <div class="rf3-step"><i class="rf3-n">2</i><span class="rf3-ico">${ri('wallet',22)}</span><h3>Friend joins &amp; deposits</h3><p>Once your friend deposits <b>${fmt(A.minDeposit)}</b> or more, they become a valid member of your team.</p></div>
+   <div class="rf3-step"><i class="rf3-n">3</i><span class="rf3-ico">${ri('bet',22)}</span><h3>Earn on every bet</h3><p>Each time your team bets, a share goes to you. It is added to your balance within the hour.</p></div></div>
+  <div class="rf3-lv"><div class="rf3-card l1"><small>LEVEL 1 · YOUR FRIENDS</small><b class="big">${pct(l1)}</b><p>of every bet your invited friends place.</p></div>
+   <div class="rf3-card l2"><small>LEVEL 2 · THEIR FRIENDS</small><b class="big">${pct(l2)}</b><p>of every bet made by friends of your friends.</p></div>
+   <div class="rf3-card eg"><small>EXAMPLE</small><p>A Level 1 player bets <b class="w">${money(ex)}</b> → you earn <b>${money(e1)}</b>.<br>A Level 2 player bets <b class="w">${money(ex)}</b> → you earn <b>${money(e2)}</b>.</p><p class="sm">Withdraw ${money(L.min)} – ${money(L.max)} · up to ${L.daily} times a day · no wager needed. Only real deposits count; fair play only. 18+.</p></div></div>`}
 function rfCommission(A){
-  const subs=[['bet','Bet Commission','NEW!'],['day','Date Commission','']];
-  let tbl;
-  if(rfSub==='bet')tbl=`<div class="rf2-tbl"><div class="tr th"><span>Time</span><span>Bet Amount</span><span>Active Bettors</span><span>Bet Commission</span></div><div class="tb">${A.hours.length?A.hours.map(h=>`<div class="tr"><span>${hourLabel(h.bucket)}</span><span>${money(h.bet)}</span><span>${h.bettors}</span><span class="gold">${money(h.commission)}</span></div>`).join(''):'<p class="rf2-empty">No bets from your team yet. Commission is counted hourly.</p>'}</div></div>`;
-  else tbl=`<div class="rf2-tbl"><div class="tr th"><span>Date</span><span>Team Bets</span><span>Level 1</span><span>Level 2</span></div><div class="tb">${A.days.length?A.days.map(d=>`<div class="tr"><span>${d.date}</span><span>${money(d.bet)}</span><span class="gold">${money(d.com-d.com2)}</span><span class="gold">${money(d.com2)}</span></div>`).join(''):'<p class="rf2-empty">Nothing earned in the last 30 days.</p>'}</div></div>`;
-  return `${rfWallet(A)}<div class="rf2-kpi"><div><small>TODAY'S BET</small><b>${money(A.today.bet)}</b></div><div><small>TODAY EARNED</small><b class="gold">${money(A.today.commission)}</b></div><div><small>TOTAL EARNED</small><b>${money(A.earned)}</b></div></div>
-  <div class="rf2-subs">${subs.map(([k,n,b])=>`<button data-rfsub="${k}" class="${k===rfSub?'on':''}">${n}${b?`<i>${b}</i>`:''}</button>`).join('')}</div>${tbl}${shareBar(A)}`}
-function rfRanking(A){return `${rfBan(GFX.trophy,'Daily Ranking','Agents with the most commission today')}
-  <div class="rf2-tbl"><div class="tr th"><span>Rank</span><span>Code</span><span>Today Commission</span><span>Invitations</span></div><div class="tb">${A.ranking.length?A.ranking.map(r=>`<div class="tr ${r.me?'me':''}"><span>${r.rank<=3?['🥇','🥈','🥉'][r.rank-1]:r.rank}</span><span>${r.code}${r.me?' (you)':''}</span><span class="gold">${money(r.amount)}</span><span>${r.invites}</span></div>`).join(''):'<p class="rf2-empty">No commission earned today yet. Be the first!</p>'}</div></div>`}
+  const subs=[['bet','Bet Commission','NEW'],['day','Date Commission','']];
+  const kp=(a,b,c,g)=>`<div class="rf3-kpi"><small>${a}</small><b class="${g?'g':''}">${b}</b><em>${c}</em></div>`;
+  const top=`<div class="rf3-row"><div class="rf3-wallet"><div class="rf3-coin">Rs</div><div><small>COMMISSION IN YOUR ACCOUNT</small><b>${money(A.stored)}</b><span>Earned so far ${money(A.earned)} · Your ID ${A.code}</span></div></div>
+   <div class="rf3-kpis">${kp("TODAY'S TEAM BETS",money(A.today.bet),'counted hourly')}${kp('EARNED TODAY',money(A.today.commission),A.activeNow+' active player'+(A.activeNow===1?'':'s'),1)}${kp('TOTAL EARNED',money(A.earned),'since you joined')}</div></div>
+   <div class="rf3-row mid"><div class="rf3-seg">${subs.map(([k,n,b])=>`<button data-rfsub="${k}" class="${k===rfSub?'on':''}">${n}${b?`<i>${b}</i>`:''}</button>`).join('')}</div><span class="rf3-note"><i class="rf3-dot"></i>Counted every hour · newest first</span></div>`;
+  let box;
+  if(rfSub==='bet'){
+    const cur=Math.floor(Date.now()/3600000)*3600000,tot=A.hours.reduce((s,h)=>s+h.commission,0);
+    const rows=A.hours.map(h=>`<div class="rf3-tr rf3-c4"><span>${hourLabel(h.bucket)}${h.bucket===cur?'<em class="rf3-live">LIVE</em>':''}</span><span>${money(h.bet)}</span><span>${h.bettors}</span><span class="rf3-pos">+${money(h.commission)}</span></div>`).join('');
+    box=rfBox('rf3-c4',['TIME','TEAM BETS','ACTIVE BETTORS','YOUR COMMISSION'],rows,`Last ${A.hours.length} records · <b>scroll</b> to see more ↓`,`Total in list: <b>${money(tot)}</b>`,'No bets from your team yet.<br>Share your link, commission is counted every hour.');
+  }else{
+    const tot=A.days.reduce((s,d)=>s+d.com,0);
+    const rows=A.days.map(d=>`<div class="rf3-tr rf3-c4"><span>${rfDate(d.date)}</span><span>${money(d.bet)}</span><span class="rf3-pos">+${money(d.com-d.com2)}</span><span class="rf3-pos">+${money(d.com2)}</span></div>`).join('');
+    box=rfBox('rf3-c4',['DATE','TEAM BETS','LEVEL 1','LEVEL 2'],rows,`Last ${A.days.length} day${A.days.length===1?'':'s'} · <b>scroll</b> to see more ↓`,`Total in list: <b>${money(tot)}</b>`,'Nothing earned in the last 30 days.');
+  }
+  return top+box}
+function rfRanking(A){
+  const R=A.ranking,me=R.find(r=>r.me),pod=i=>R[i]?`<b>${R[i].code}</b><span>${money(R[i].amount)}</span>`:'<b>—</b><span>&nbsp;</span>';
+  const rows=R.map(r=>`<div class="rf3-tr rf3-rk ${r.me?'me':''}"><span><b class="rf3-rn r${r.rank<=3?r.rank:0}">${r.rank}</b></span><span>${r.code}${r.me?' <em class="rf3-chip v">YOU</em>':''}</span><span class="rf3-pos">${money(r.amount)}</span><span>${r.invites}</span></div>`).join('');
+  let hint='Earn commission today to enter the ranking';
+  if(me&&me.rank===1)hint='You are <b>#1</b> today. Keep it up!';
+  else if(me){const up=R[me.rank-2];hint=`You are <b>#${me.rank}</b> today · ${money(up.amount-me.amount+1)} more to reach #${me.rank-1}`}
+  return `<div class="rf3-rankwrap"><div class="rf3-pod"><h4>TODAY'S TOP AGENTS</h4><div class="p p2"><i class="medal m2">2</i>${pod(1)}</div><div class="p p1"><i class="medal m1">1</i>${pod(0)}</div><div class="p p3"><i class="medal m3">3</i>${pod(2)}</div></div>
+   ${rfBox('rf3-rk',['RANK','AGENT','COMMISSION TODAY','INVITES'],rows,hint,'Resets at midnight','No commission earned today yet.<br>Be the first!')}</div>`}
 function rfMembers(A){
-  const q=rfQ.trim().toLowerCase(),F=x=>!q||String(x.uid).includes(q)||String(x.phone||'').toLowerCase().includes(q);
-  const tabs=`<div class="rf2-mtabs"><button data-rfmem="players" class="${rfMem==='players'?'on':''}">Players</button><button data-rfmem="agents" class="${rfMem==='agents'?'on':''}">Agents</button><span class="sp"></span><button id="rf-q" class="rf2-sbtn" aria-label="Search">⌕</button></div>${rfOpenQ?`<input id="rf-qi" class="rf2-search" inputmode="search" placeholder="Search by ID or phone" value="${esc(rfQ)}">`:''}`;
-  let tbl;
-  if(rfMem==='players'){const L=A.members.filter(F);tbl=`<div class="rf2-tbl"><div class="tr th c5"><span>Uid</span><span>Phone No</span><span>Status</span><span>Invitation Time</span><span>Last Online</span></div><div class="tb">${L.length?L.map(m=>`<div class="tr c5"><span>${m.uid}</span><span>${esc(m.phone)||'—'}</span><span class="${m.active?'ok':'off'}">${m.active?'Active':'Not Active'}${m.valid?' ✓':''}</span><span>${day(m.joined)}</span><span>${day(m.last)}</span></div>`).join(''):'<p class="rf2-empty">No players yet. Share your link to invite friends.</p>'}</div></div>`}
-  else{const L=A.agents.filter(F);tbl=`<div class="rf2-tbl"><div class="tr th c6"><span>Phone No</span><span>Code</span><span>Today Players</span><span>Total Players</span><span>Today Recharge</span><span>Total Recharge</span></div><div class="tb">${L.length?L.map(m=>`<div class="tr c6"><span>${esc(m.phone)||'—'}</span><span>${m.uid}</span><span>${m.today}</span><span>${m.total}</span><span>${money(m.rechargeToday)}</span><span>${money(m.recharge)}</span></div>`).join(''):'<p class="rf2-empty">None of your players has invited friends yet. Those are your Level 2 players.</p>'}</div></div>`}
-  return rfBan(GFX.people,'My Team',`Total ${A.total} · valid ${A.valid} · active today ${A.activeNow}`)+tabs+tbl}
-function rfTemplates(A){const url=inviteUrl(A);return `${rfBan(GFX.mega,'Invite Messages','Copy one, then share it')}<div class="rf2-tpl"><div class="rf2-phone"><div class="rf-card"><b>SITARA ROYALE</b><span>36 virtual-coin games</span><em>Invite code ${A.code}</em></div><p>${esc(tplText(A,rfTpl))}</p></div>
-  <div class="rf2-tplr"><div class="rf2-mtabs">${['Friendly','Detailed','Short'].map((n,i)=>`<button data-rftpl="${i}" class="${i===rfTpl?'on':''}">${n}</button>`).join('')}</div>
-  <div class="rf2-link"><span>Link:</span><b id="ag-link">${esc(url)}</b><button id="rf-copy">Copy</button></div><button class="rf2-big" id="ag-copy">⧉ COPY MESSAGE</button>${shareBar(A)}
-  <p class="rf2-note">Honest invitations only: no fake winnings or earnings claims. 18+ only.</p></div></div>`}
+  const q=rfQ.trim().toLowerCase(),F=x=>!q||String(x.uid).includes(q);
+  const sum=(k,a,b,c)=>`<div class="rf3-kpi sm"><span class="rf3-ico">${ri(k,18)}</span><div><small>${a}</small><b class="${c||''}">${b}</b></div></div>`;
+  const top=`<div class="rf3-sum">${sum('members','TOTAL INVITED',A.total)}${sum('star','VALID (DEPOSITED)',A.valid,'g')}${sum('up','ACTIVE TODAY',A.activeNow)}</div>
+   <div class="rf3-row mid"><div class="rf3-seg"><button data-rfmem="players" class="${rfMem==='players'?'on':''}">Players · ${A.members.length}</button><button data-rfmem="agents" class="${rfMem==='agents'?'on':''}">Agents · ${A.agents.length}</button></div>
+   <div class="rf3-sr">${ri('search',14)}<input id="rf-qi" inputmode="search" autocomplete="off" placeholder="Search by player ID" value="${esc(rfQ)}"></div></div>`;
+  let box;
+  if(rfMem==='players'){const L=A.members.filter(F);
+    const rows=L.map(m=>`<div class="rf3-tr rf3-cm"><span class="rf3-tl"><b class="rf3-av">${rfLetter(m.name)}</b><span class="nm">${esc(m.name||'Player')}<small>ID ${m.uid}</small></span></span><span><em class="rf3-chip ${m.active?'ok':'off'}">${m.active?'Active':'Not active'}</em>${m.valid?' <em class="rf3-chip v">VALID</em>':''}</span><span>${day(m.joined)}</span><span>${rfAgo(m.last)}</span></div>`).join('');
+    box=rfBox('rf3-cm',['PLAYER','STATUS','JOINED','LAST ONLINE'],rows,`${L.length} player${L.length===1?'':'s'}${q?' found':''}`,`Valid = deposited <b>${money(A.minDeposit)}+</b>`,q?'No player with that ID.':'No players yet.<br>Share your link to invite friends.');
+  }else{const L=A.agents.filter(F);
+    const rows=L.map(m=>`<div class="rf3-tr rf3-ca"><span class="rf3-tl"><b class="rf3-av">A</b><span class="nm">Agent<small>ID ${m.uid}</small></span></span><span>${m.today}</span><span>${m.total}</span><span>${money(m.rechargeToday)}</span><span>${money(m.recharge)}</span></div>`).join('');
+    box=rfBox('rf3-ca',['AGENT','TODAY PLAYERS','TOTAL PLAYERS','TODAY RECHARGE','TOTAL RECHARGE'],rows,`${L.length} agent${L.length===1?'':'s'} · your Level 2 team`,'Agents = your players who invite others','None of your players has invited friends yet.<br>Those are your Level 2 players.');}
+  return top+box}
+function rfTemplates(A){const url=inviteUrl(A);
+  return `<div class="rf3-invw"><div class="rf3-inv-l"><div class="rf3-idc"><small>YOUR INVITE CODE</small><div class="code">${A.code}</div><div class="rf3-lk"><span id="ag-link">${esc(url)}</span><button id="rf-copy">COPY</button></div></div>
+   <div class="rf3-share"><button class="wa" data-sh="wa">${ri('templates',20)}WhatsApp</button><button class="fb" data-sh="fb">${ri('share',20)}Facebook</button><button class="tg" data-sh="tg">${ri('send',20)}Telegram</button><button class="mo" data-sh="more">${ri('share',20)}More</button></div>
+   <div class="rf3-card tip"><small>TIP</small><p>Friends who deposit <b class="g">${money(A.minDeposit)}+</b> count as valid members. Every bet they place earns you <b class="gr">${pct(A.rates.l1)}</b>.</p></div>
+   <p class="rf3-fine">Honest invitations only. No fake winnings or earnings claims. 18+ only.</p></div>
+  <div class="rf3-msg"><div class="rf3-seg">${['Friendly','Detailed','Short'].map((n,i)=>`<button data-rftpl="${i}" class="${i===rfTpl?'on':''}">${n}</button>`).join('')}</div><div class="rf3-bubble">${esc(tplText(A,rfTpl))}</div><button class="rf3-copy" id="ag-copy">${ri('copy',16)}COPY MESSAGE</button></div></div>`}
 function rfStore(A){return window.rfStoreBody?window.rfStoreBody(A):`<div class="rf2-panel rf2-soft"><h4>Chips Store</h4><p>The Chips Store is for approved Coin Sellers. Sellers buy chips in bulk and send them to players. Contact Customer Support to ask about becoming a seller.</p></div>`}
 function rfGate(A){
   const g=A.gate;
@@ -268,9 +320,10 @@ async function frameRefer(sc,A){
     return}
   const TABS=RF_TABS_FOR(A);if(!TABS.some(t=>t[0]===rfTab))rfTab='commission';
   const body={store:rfStore,commission:rfCommission,members:rfMembers,how:rfHow,ranking:rfRanking,templates:rfTemplates}[rfTab](A);
-  paint(sc,frame('Refer & Earn','',`<div class="rf2"><div class="rf2-main">${body}</div><nav class="rf2-rail" aria-label="Refer and earn sections">${TABS.map(([k,n,b])=>`<button data-rftab="${k}" class="${k===rfTab?'on':''}">${n}${b?`<i>${b}</i>`:''}</button>`).join('')}</nav></div>`,{right:'<button class="rf2-wd" id="rf-wd">Withdraw</button>'}));
+  paint(sc,frame('Refer & Earn','',`<div class="rf3"><nav class="rf3-rail" aria-label="Refer and earn sections">${TABS.map(([k,n,b])=>`<button data-rftab="${k}" class="${k===rfTab?'on':''}">${ri(k,22)}<span>${n}</span>${b?`<i>${b}</i>`:''}</button>`).join('')}</nav><div class="rf3-main t-${rfTab}">${body}</div></div>`,{right:`<span class="rf3-hr"><button class="rf3-invb" id="rf-inv">${ri('share',14)}Invite</button><button class="rf2-wd" id="rf-wd">Withdraw</button></span>`}));
   const re=()=>keepFocusRender(()=>PAGES.agent($('#page-screen')));
   $('#rf-wd').onclick=()=>{sfx.click();go('cwd')};
+  $('#rf-inv').onclick=()=>{sfx.click();rfTab='templates';render()};
   $$('[data-rftab]').forEach(b=>b.onclick=()=>{rfTab=b.dataset.rftab;sfx.click();render()});
   $$('[data-rfsub]').forEach(b=>b.onclick=()=>{rfSub=b.dataset.rfsub;re()});
   $$('[data-rfmem]').forEach(b=>b.onclick=()=>{rfMem=b.dataset.rfmem;re()});
@@ -527,10 +580,16 @@ async function pollSupport(first){
 }
 setInterval(()=>pollSupport(false),25000);
 const supTimer=setInterval(()=>{if(me&&me.role==='player'){clearInterval(supTimer);pollSupport(true)}},900);
+const FAQ=[['My deposit has not arrived','Deposits are checked by hand and are usually added within a few minutes. If it takes longer, tap Talk to an agent and send the amount and the payment screenshot.'],
+ ['How do I withdraw?','Open Withdraw, pick an amount, choose your linked account and enter your transaction password. Requests are paid by hand.'],
+ ['What are scratch cards?','Every VIP level you reach gives you 30 scratch cards, and every recharge of Rs 100 or more gives extra cards. Open Scratch on the lobby to scratch one card each day.'],
+ ['How do VIP gifts work?','VIP 1 gets 5 VC every day, 10 VC every week and 15 VC every month. The gifts grow with every VIP level (your level rises as you deposit). Each gift opens on its own day: the daily gift every day, the weekly gift every Friday and the monthly gift on the 1st of every month (Pakistan time). Tap Collect on that day; the VIP Gift window shows a countdown to the next one.'],
+ ['I forgot my password','Use Forgot password on the sign-in screen. If that fails, tap Talk to an agent.']];
 const STATUS_SP={open:['OPEN','pending'],resolved:['SOLVED','ok']};
 PAGES.support=async sc=>{
   const [c,t]=await Promise.all([api('/api/support/categories'),api('/api/support/threads')]);
   paint(sc,frame('Customer Support','WE REPLY IN THIS CHAT',`
+   <section class="ac-card sp-faq"><h3>QUICK ANSWERS</h3>${FAQ.map(([q,a])=>`<details><summary>${q}</summary><p>${a}</p></details>`).join('')}</section>
    <section class="ac-card"><h3>HOW CAN WE HELP?</h3><div class="sp-cats">${c.categories.map(x=>`<button class="sp-cat" data-c="${x.id}"><i>${x.icon}</i><span><b>${esc(x.label)}</b><small>${esc(x.blurb)}</small></span><em>›</em></button>`).join('')}</div></section>
    <section class="ac-card"><h3>MY CONVERSATIONS</h3>${t.threads.length?t.threads.map(x=>`<button class="sp-th" data-t="${x.id}"><i>${x.icon}</i><span><b>${esc(x.label)}</b><small>${esc(x.last||'')}</small></span><span class="sp-th-r"><small>${when(x.updated)}</small>${x.unread?`<u class="sp-n">${x.unread}</u>`:`<s class="wl-st ${STATUS_SP[x.status][1]}">${STATUS_SP[x.status][0]}</s>`}</span></button>`).join(''):'<p class="muted">No conversations yet. Pick a topic above.</p>'}</section>
    <p class="muted small center">Never share your password or transaction password — support will never ask for them.</p>`));

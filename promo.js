@@ -10,15 +10,18 @@ const monthKey = ms => { const d = new Date(ms + TZ); return d.getUTCFullYear() 
 const monthStart = k => Date.UTC(Math.floor(k / 12), k % 12, 1) - TZ;
 
 const GIFTS = {                                               /* index = VIP level - 1 */
-  daily:   [0, 5, 10, 15, 25, 40, 60, 90, 130, 200],
-  weekly:  [0, 20, 40, 60, 100, 160, 250, 400, 650, 1000],
-  monthly: [0, 50, 100, 200, 300, 500, 800, 1300, 2200, 3500]
+  daily:   [5, 10, 15, 25, 40, 60, 90, 130, 200, 300],
+  weekly:  [10, 20, 40, 60, 100, 160, 250, 400, 650, 1000],
+  monthly: [15, 50, 100, 200, 300, 500, 800, 1300, 2200, 3500]
 };
+/* v62: a VIP gift is a fixed amount for the VIP level (GIFTS above): VIP 1 gets 5 / 10 / 15 VC (daily / weekly / monthly) and it grows with every level.
+   The player can collect again 24 hours / 7 days / 30 days after the last collect. */
+const GIFT_RATE = { daily: .005, weekly: .006, monthly: .008 };
+const GIFT_MS = { daily: DAY, weekly: 7 * DAY, monthly: 30 * DAY };
 const TASK_REWARD = 100;
 const PIGGY_RATE = 0.25;                                   /* 25% of every VC wagered is released from the piggy bank */
 const CHECKIN = [5, 8, 12, 18, 25, 40, 80];                /* 7-day streak, then it starts again */
 const TASKS = [
-  { id: 'email', title: 'Verify your email address', kind: 'flag' },
   { id: 'bank', title: 'Link a payout account', kind: 'flag' },
   { id: 'patti', title: 'Win 500 VC in total in Teen Patti Classic', kind: 'win', game: 'patti', target: 500 },
   { id: 'crash', title: 'Win 1,000 VC in total in Skybound', kind: 'win', game: 'crash', target: 1000 }
@@ -30,7 +33,9 @@ const TASKS = [
    Amounts are kept in tenths of a VC ("t10"); the wallet is credited in whole VC and the remainder is carried until it adds up to 1 VC. */
 const SCRATCH_MAX = [5, 6, 8, 10, 14, 20, 30, 45, 70, 100];
 const BOTH_P = [0, 0, 0, .10, .20, .30, .40, .50, .60, .70];     /* chance that a card shows both prizes, by level */
-const PACK = 30;                                                 /* cards per level-up */
+/* v61: scratch cards now come from RECHARGES. Every approved recharge (deposit or chips from a seller) of 100 or more gives a pack by its size. */
+const RECHARGE_PACKS = [[100, 2], [300, 4], [500, 6], [1000, 10], [2000, 16], [5000, 30], [10000, 50]];
+const packFor = amount => { let n = 0; for (const [min, c] of RECHARGE_PACKS) if (amount >= min) n = c; return n; };
 const TIER_W = [500, 250, 120, 70, 40, 18, 2];                  /* out of 1000 */
 const TIER_KIND = ['cash', 'bonus', 'cash', 'bonus', 'cash', 'bonus', 'cash'];
 const TIER_F = [[0, .08], [.08, .16], [.16, .3], [.3, .5], [.5, .75], [.75, .95]];
@@ -76,13 +81,30 @@ CREATE INDEX IF NOT EXISTS ucards_user ON user_cards(user_id,id DESC);`);
     const f = db.prepare("SELECT value FROM settings WHERE key='piggy_tenths'").get();
     if (!f) { db.exec('UPDATE piggy SET locked=locked*10,ready=ready*10,total_in=total_in*10,total_out=total_out*10'); db.prepare("INSERT INTO settings(key,value) VALUES('piggy_tenths','1')").run(); }
   }
+  { /* v61 one-time: cards that were bought with VC are removed and the unused part of the price is refunded */
+    const done = db.prepare("SELECT 1 FROM settings WHERE key='cards_retired_v61'").get();
+    if (!done) {
+      const t = dayKey(Date.now()); let n = 0, vcBack = 0;
+      db.transaction(() => {
+        for (const c of db.prepare('SELECT * FROM user_cards').all()) {
+          const p = PLANS[c.plan]; if (!p) continue;
+          if (c.claimed >= p.days || t - c.start_day > p.days) continue;                    /* finished cards stay in history */
+          const back = Math.max(0, p.price - p.now - c.claimed * p.daily);
+          if (back > 0) { ledger(c.user_id, back, 'card_refund', null, null, p.name + ' withdrawn: unused part of the price refunded'); vcBack += back; }
+          db.prepare('DELETE FROM user_cards WHERE id=?').run(c.id); n++;
+        }
+        db.prepare("INSERT INTO settings(key,value) VALUES('cards_retired_v61',?)").run(n + ' cards, ' + vcBack + ' VC refunded');
+      })();
+      if (n) console.log('[promo] retired ' + n + ' VC-bought cards, refunded ' + vcBack + ' VC');
+    }
+  }
   const setting = (k, d) => { const r = db.prepare('SELECT value FROM settings WHERE key=?').get(k); return r ? Number(r.value) : d; };
   const on = () => setting('promo_on', 1) === 1;
   const safe = () => app.locals.safety;
   const gate = req => {
     if (req.user.role !== 'player') fail('Use a player account for promotions.');
     if (!on()) fail('Promotions are switched off right now.', 403);
-    if (!safe().phoneOk(req.user.id)) fail('Verify your email first (Menu → Verify email) to collect promotions.', 403);
+    if (!safe().phoneOk(req.user.id)) fail('Please complete your account setup to collect promotions.', 403);
   };
   const wageredTotal = id => db.prepare('SELECT COALESCE(SUM(bet),0) n FROM rounds WHERE user_id=?').get(id).n;
   /* Piggy bank. Every promotional VC (gifts, check-in, tasks, scratch cards, codes, cards) is stored in the piggy bank.
@@ -127,11 +149,31 @@ CREATE INDEX IF NOT EXISTS ucards_user ON user_cards(user_id,id DESC);`);
   const winOf = (uid, game) => db.prepare('SELECT COALESCE(SUM(CASE WHEN payout>bet THEN payout-bet ELSE 0 END),0) n FROM rounds WHERE user_id=? AND game=? AND status=\'done\'').get(uid, game).n;
   const winAll = uid => db.prepare('SELECT COALESCE(SUM(CASE WHEN payout>bet THEN payout-bet ELSE 0 END),0) n FROM rounds WHERE user_id=? AND status=\'done\'').get(uid).n;
 
-  function vip(u, now) {
-    const d = dayKey(now), w = weekKey(d), m = monthKey(now), lv = u.level;
-    const mk = (kind, ref, reset) => ({ kind, amount: GIFTS[kind][lv - 1] || 0, claimed: claimed(u.id, 'vip_' + kind, ref), resetAt: reset });
-    return { level: lv, name: u.levelName, gifts: [mk('daily', d, dayStart(d + 1)), mk('weekly', w, dayStart(w * 7 - 3 + 7)), mk('monthly', m, monthStart(m + 1))] };
+  db.exec('CREATE TABLE IF NOT EXISTS vip_state(user_id INTEGER NOT NULL,kind TEXT NOT NULL,last INTEGER NOT NULL,PRIMARY KEY(user_id,kind))');
+  const vipLast = (uid, kind) => { const r = db.prepare('SELECT last FROM vip_state WHERE user_id=? AND kind=?').get(uid, kind); if (r) return r.last;
+    const o = db.prepare('SELECT MAX(created) m FROM promo_claims WHERE user_id=? AND kind=?').get(uid, 'vip_' + kind); return o && o.m ? o.m : 0; };   /* gifts collected before v61 count */
+  const betsSince = (uid, t) => db.prepare('SELECT COALESCE(SUM(bet),0) n FROM rounds WHERE user_id=? AND created>?').get(uid, t).n;
+  /* v66: gifts open at fixed times (Pakistan time): daily = every day from 00:00, weekly = every Friday, monthly = the 1st of every month.
+     A gift can only be collected inside its day, once. Days can be changed with the settings vip_week_day (0 = Sunday ... 6) and vip_month_day (1-28). */
+  const vipDays = () => ({ wd: Math.min(6, Math.max(0, Math.floor(setting('vip_week_day', 5)))), md: Math.min(28, Math.max(1, Math.floor(setting('vip_month_day', 1)))) });
+  const WD_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  function vipWindow(kind, now) {   /* { open: is today the gift day, nextAt: start of the next gift day, when: text } */
+    const k = dayKey(now), { wd, md } = vipDays();
+    if (kind === 'daily') return { open: true, nextAt: dayStart(k + 1), start: dayStart(k), when: 'Every day' };
+    if (kind === 'weekly') { const dow = (k + 4) % 7, open = dow === wd; return { open, start: dayStart(k), nextAt: dayStart(k + (open ? 7 : (wd - dow + 7) % 7)), when: 'Every ' + WD_NAMES[wd] }; }
+    const d = new Date(now + TZ), dom = d.getUTCDate(), open = dom === md, y = d.getUTCFullYear(), m = d.getUTCMonth();
+    const nextAt = open ? Date.UTC(y, m + 1, md) - TZ : (dom < md ? Date.UTC(y, m, md) : Date.UTC(y, m + 1, md)) - TZ;
+    const sfx = md === 1 ? 'st' : md === 2 ? 'nd' : md === 3 ? 'rd' : 'th';
+    return { open, start: dayStart(k), nextAt, when: 'On the ' + md + sfx + ' of every month' };
   }
+  function vipGift(u, kind, now) {
+    const cap = GIFTS[kind][u.level - 1] || 0, last = vipLast(u.id, kind), w = vipWindow(kind, now), amount = cap;
+    const done = last >= w.start && w.open;           /* already collected today */
+    const wait = w.open && !done ? 0 : Math.max(0, w.nextAt - now);
+    const state = !cap ? 'locked' : wait > 0 ? 'wait' : 'ready';
+    return { kind, state, cap, rate: GIFT_RATE[kind], bets: 0, amount, capped: false, canCollect: state === 'ready', waitMs: wait, availableAt: wait > 0 ? now + wait : 0, periodMs: GIFT_MS[kind], when: w.when, collectedToday: done };
+  }
+  const vip = (u, now) => ({ level: u.level, name: u.levelName, gifts: ['daily', 'weekly', 'monthly'].map(k => vipGift(u, k, now)) });
   function tasks(u) {
     const items = TASKS.map(t => {
       if (t.kind === 'flag') { const done = t.id === 'email' ? !!u.verified : db.prepare('SELECT COUNT(*) n FROM payment_accounts WHERE user_id=?').get(u.id).n > 0; return { id: t.id, title: t.title, done, progress: done ? 1 : 0, target: 1 }; }
@@ -139,23 +181,41 @@ CREATE INDEX IF NOT EXISTS ucards_user ON user_cards(user_id,id DESC);`);
     });
     return { reward: TASK_REWARD, claimed: claimed(u.id, 'tasks', '1'), items, allDone: items.every(i => i.done) };
   }
+  /* v66: every VIP level reached gives 30 scratch cards (one card can be scratched per day). Levels already reached count too; each level is paid once. */
+  const LEVEL_CARDS = 30;
+  function levelCards(u) {
+    try {
+      const have = db.prepare("SELECT ref FROM promo_claims WHERE user_id=? AND kind='lvlcards'").all(u.id).map(r => Number(r.ref));
+      const ins = db.prepare('INSERT OR IGNORE INTO scratch_cards(user_id,idx,kind,created) VALUES(?,?,?,?)'), now = Date.now();
+      for (let L = 1; L <= Math.min(u.level, SCRATCH_MAX.length); L++) {
+        if (have.includes(L)) continue;
+        db.prepare('INSERT OR IGNORE INTO promo_claims(user_id,kind,ref,amount,created) VALUES(?,?,?,?,?)').run(u.id, 'lvlcards', String(L), LEVEL_CARDS, now);
+        for (let i = 0; i < LEVEL_CARDS; i++) ins.run(u.id, 800000000 + L * 100 + i, 'level', now);
+      }
+    } catch (e) { console.error('[level cards]', e.message); }
+  }
   function scratch(u) {
     const now = Date.now(), today = dayKey(now), g = ensure(u.id);
-    if (u.role === 'player') {
-      /* a pack of 30 cards for every level reached after the first visit (no back-pay for levels that were already reached) */
-      if (!g.lvl_seen) db.prepare('UPDATE piggy SET lvl_seen=? WHERE user_id=?').run(u.level, u.id);
-      else if (u.level > g.lvl_seen) {
-        const ins = db.prepare('INSERT OR IGNORE INTO scratch_cards(user_id,idx,kind,created) VALUES(?,?,?,?)');
-        for (let L = g.lvl_seen + 1; L <= u.level; L++) for (let i = 0; i < PACK; i++) ins.run(u.id, 100000 + L * 100 + i, 'level', now);
-        db.prepare('UPDATE piggy SET lvl_seen=? WHERE user_id=?').run(u.level, u.id);
-      }
-    }
+    if (u.role === 'player' && g.lvl_seen !== u.level) db.prepare('UPDATE piggy SET lvl_seen=? WHERE user_id=?').run(u.level, u.id);   /* level-up packs are gone (v61) */
+    if (u.role === 'player') levelCards(u);
     const left = db.prepare("SELECT COUNT(*) n FROM scratch_cards WHERE user_id=? AND kind='level' AND scratched IS NULL").get(u.id).n;
     const usedToday = db.prepare("SELECT COUNT(*) n FROM scratch_cards WHERE user_id=? AND kind='level' AND scratched>=?").get(u.id, dayStart(today)).n > 0;
     const total = db.prepare("SELECT COUNT(*) n FROM scratch_cards WHERE user_id=? AND kind='level'").get(u.id).n;
     return { level: u.level, max: maxFor(u.level), both: bothFor(u.level), tiers: scratchTiers(u.level).map(t => [t.lo, t.hi, t.kind]), levels: SCRATCH_MAX.map((m, i) => ({ level: i + 1, max: m, both: BOTH_P[i] })),
-      pack: PACK, unscratched: left, total, dailyDone: usedToday, canScratch: left > 0 && !usedToday, resetAt: dayStart(today + 1), nextLevel: u.level < SCRATCH_MAX.length ? u.level + 1 : null };
+      ladder: RECHARGE_PACKS, levelCards: LEVEL_CARDS, unscratched: left, total, dailyDone: usedToday, canScratch: left > 0 && !usedToday, resetAt: dayStart(today + 1), nextLevel: u.level < SCRATCH_MAX.length ? u.level + 1 : null };
   }
+  /* called by wallet.js (approved deposit) and sellers.js (chips from a seller): gives the scratch cards for that recharge */
+  function awardRecharge(userId, amount, ref) {
+    try {
+      const n = packFor(amount); if (!n) return 0;
+      const u = user(userId); if (!u || u.role !== 'player') return 0;
+      const base = (ref[0] === 's' ? 700000000 : ref[0] === 'g' ? 500000000 : 300000000) + (parseInt(ref.slice(1), 10) % 6000000) * 100, now = Date.now();
+      const ins = db.prepare('INSERT OR IGNORE INTO scratch_cards(user_id,idx,kind,created) VALUES(?,?,?,?)'); let k = 0;
+      for (let i = 0; i < n; i++) k += ins.run(userId, base + i, 'level', now).changes;
+      return k;
+    } catch (e) { console.error('[scratch award]', e.message); return 0; }
+  }
+  app.locals.awardScratch = awardRecharge;
   function cards(u, now) {
     const t = dayKey(now), mine = db.prepare('SELECT * FROM user_cards WHERE user_id=? ORDER BY id DESC LIMIT 20').all(u.id).map(c => {
       const p = PLANS[c.plan], d = t - c.start_day, running = c.claimed < p.days && d <= p.days;
@@ -184,11 +244,13 @@ CREATE INDEX IF NOT EXISTS ucards_user ON user_cards(user_id,id DESC);`);
 
   app.post('/api/promo/vip', auth, mutation('pvip', req => {
     gate(req); const kind = req.body.kind; if (!GIFTS[kind]) fail('Unknown gift.');
-    const u = user(req.user.id), now = Date.now(), amount = GIFTS[kind][u.level - 1] || 0;
-    if (!amount) fail('Reach VIP 2 to unlock gifts. Levels rise as you deposit.', 403);
-    const d = dayKey(now), ref = kind === 'daily' ? d : kind === 'weekly' ? weekKey(d) : monthKey(now);
-    claim(u.id, 'vip_' + kind, ref, amount);
-    return { ok: true, amount, balance: pay(u.id, amount, 'VIP ' + kind + ' gift') };
+    const u = user(req.user.id), now = Date.now(), g = vipGift(u, kind, now);
+    if (g.state === 'locked') fail('Make your first deposit to reach VIP 1 and unlock gifts.', 403);
+    if (g.state === 'wait') fail(g.collectedToday ? 'You already collected this gift. It opens again on its next day.' : 'This gift is not open today. ' + g.when + '. It opens in ' + Math.ceil(g.waitMs / 60000) + ' minutes.', 409);
+    if (g.state === 'empty') fail('Place some bets first. Your gift is a share of your bets.', 409);
+    db.prepare('INSERT INTO vip_state(user_id,kind,last) VALUES(?,?,?) ON CONFLICT(user_id,kind) DO UPDATE SET last=excluded.last').run(u.id, kind, now);
+    claim(u.id, 'vip_' + kind, 'g' + now, g.amount);
+    return { ok: true, amount: g.amount, balance: pay(u.id, g.amount, 'VIP ' + kind + ' gift') };
   }));
   app.post('/api/promo/checkin', auth, mutation('pcheckin', req => {
     gate(req); const u = user(req.user.id), now = Date.now(), t = dayKey(now), c = checkin(u, now);
@@ -211,7 +273,7 @@ CREATE INDEX IF NOT EXISTS ucards_user ON user_cards(user_id,id DESC);`);
   }));
   app.post('/api/promo/scratch', auth, mutation('pscratch', req => {
     gate(req); const u = user(req.user.id), st = scratch(u);
-    if (st.unscratched <= 0) fail('You have no scratch cards. You get a pack of 30 every time your level goes up.', 409);
+    if (st.unscratched <= 0) fail('You have no scratch cards. Every new VIP level gives 30 cards, and recharges of Rs 100 or more give more.', 409);
     if (st.dailyDone) fail('One card per day. Come back tomorrow for the next card.', 409);
     const card = db.prepare("SELECT * FROM scratch_cards WHERE user_id=? AND kind='level' AND scratched IS NULL ORDER BY id LIMIT 1").get(u.id);
     const pr = drawCard(u.level), cash = pr.cash, bonus = pr.bonus;
@@ -224,14 +286,11 @@ CREATE INDEX IF NOT EXISTS ucards_user ON user_cards(user_id,id DESC);`);
   }));
   app.get('/api/piggy', auth, (req, res) => { if (req.user.role !== 'player') return res.json({ on: false }); res.set('Cache-Control', 'no-store').json({ on: on(), ...piggyInfo(req.user.id) }); });
   app.post('/api/piggy/collect', auth, mutation('pgcollect', req => { gate(req); const r = collect(req.user.id); return { ok: true, amount: r.amount, balance: r.balance, piggy: piggyInfo(req.user.id) }; }));
+  /* v61: Weekly / Monthly cards are for REAL money only. Until JazzCash / EasyPaisa are connected there is no way to pay, so buying
+     with VC is closed. The app shows a "no payment method" message without calling this; the server refuses too. */
   app.post('/api/promo/card/buy', auth, mutation('pcbuy', req => {
-    gate(req); const p = PLANS[req.body.plan]; if (!p) fail('Unknown card.');
-    const u = user(req.user.id), now = Date.now();
-    if (cards(u, now).running[p.id]) fail('You already have a ' + p.name + ' running.', 409);
-    ledger(u.id, -p.price, 'card_buy', null, null, p.name + ' purchase');
-    db.prepare('INSERT INTO user_cards(user_id,plan,created,start_day) VALUES(?,?,?,?)').run(u.id, p.id, now, dayKey(now));
-    claim(u.id, 'card_buy', 'b' + now + p.id, 0);
-    return { ok: true, now: p.now, balance: pay(u.id, p.now, p.name + ': instant bonus') };
+    gate(req); if (!PLANS[req.body.plan]) fail('Unknown card.');
+    fail('No payment method is available for now. JazzCash and EasyPaisa will be added later.', 409);
   }));
   app.post('/api/promo/card/claim', auth, mutation('pcclaim', req => {
     gate(req); const u = user(req.user.id), now = Date.now(), t = dayKey(now);
@@ -251,4 +310,4 @@ CREATE INDEX IF NOT EXISTS ucards_user ON user_cards(user_id,id DESC);`);
     res.json({ on: on(), byKind: by, total: by.reduce((a, r) => a + r.vc, 0), cardsSold: db.prepare('SELECT plan,COUNT(*) n FROM user_cards GROUP BY plan').all(), plans: Object.values(PLANS), wagerX: setting('promo_wager', 2) });
   });
 };
-module.exports.PLANS = PLANS; module.exports.GIFTS = GIFTS; module.exports.SCRATCH_MAX = SCRATCH_MAX; module.exports.scratchTiers = scratchTiers; module.exports.drawCard = drawCard; module.exports.BOTH_P = BOTH_P; module.exports.PACK = PACK; module.exports.TASKS = TASKS;
+module.exports.PLANS = PLANS; module.exports.GIFTS = GIFTS; module.exports.SCRATCH_MAX = SCRATCH_MAX; module.exports.scratchTiers = scratchTiers; module.exports.drawCard = drawCard; module.exports.BOTH_P = BOTH_P; module.exports.RECHARGE_PACKS = RECHARGE_PACKS; module.exports.packFor = packFor; module.exports.TASKS = TASKS;

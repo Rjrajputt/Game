@@ -1,4 +1,6 @@
 'use strict';
+/* v54: phone / e-mail binding is switched OFF by default (nothing to verify, Refer & Earn opens by itself). Set REQUIRE_BINDING=1 to bring the old checks back. */
+const BIND_REQUIRED = process.env.REQUIRE_BINDING === '1';
 /* v45: phone-number OTP (SMS), Refer & Earn account, admin holds / freezes / pause for withdrawals.
    SMS sending: until an SMS service is connected (Admin → Phone codes) the 6-digit codes are shown to the administrator,
    who can read them out to a player through Support. Providers: "admin" (default), "webhook" (any HTTP SMS gateway) and "twilio". */
@@ -128,7 +130,7 @@ CREATE TABLE IF NOT EXISTS sms_throttle(k TEXT PRIMARY KEY,sends INTEGER NOT NUL
   app.post('/api/agent/join', auth, authLimit, mutation('refjoin', req => {
     playerOnly(req); const u = db.prepare('SELECT id,mobile_verified,ref_joined FROM users WHERE id=?').get(req.user.id);
     if (u.ref_joined > 0) return { ok: true, joined: true };
-    if (!(u.mobile_verified > 0)) fail('Verify your phone number with the SMS code first.', 403);
+    if (BIND_REQUIRED && !(u.mobile_verified > 0)) fail('Verify your phone number with the SMS code first.', 403);
     db.prepare('UPDATE users SET ref_joined=? WHERE id=?').run(Date.now(), u.id);
     audit(u.id, u.id, 'ref_joined', '{}');
     return { ok: true, joined: true };
@@ -227,7 +229,7 @@ CREATE TABLE IF NOT EXISTS sms_throttle(k TEXT PRIMARY KEY,sends INTEGER NOT NUL
   app.locals.wdBlock = (uid, commission) => {
     if (getSet(commission ? 'pause_comm' : 'pause_game', '0') === '1') return getSet('pause_msg', '') || 'Withdrawals are paused for a short time. Please try again later.';
     const u = db.prepare('SELECT wd_frozen,cwd_frozen,mobile_verified,ref_joined FROM users WHERE id=?').get(uid);
-    if (commission && !(u.mobile_verified > 0 && u.ref_joined > 0)) return 'Verify your phone number and create your Refer & Earn account first.';
+    if (BIND_REQUIRED && commission && !(u.mobile_verified > 0 && u.ref_joined > 0)) return 'Verify your phone number and create your Refer & Earn account first.';
     if ((commission ? u.cwd_frozen : u.wd_frozen)) return 'Withdrawals are not available for this account right now. Please contact Customer Support.';
     return '';
   };

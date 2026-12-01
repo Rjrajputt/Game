@@ -48,10 +48,10 @@ public final class MainActivity extends Activity {
        digitally signed address. Only an answer signed with the administrator's key is trusted.
        v7 (faster start): the last working address is opened IMMEDIATELY while the signed address is checked in parallel;
        the page is only switched if the signed address is different (server was restarted). */
-    private static final String POINTER_URL = "http://185.211.103.141:7229/server.json";
-    private static final String DEFAULT_ORIGIN = "https://screenshot-austin-entries-superintendent.trycloudflare.com";
+    private static final String POINTER_URL = "https://sitararoyale.tech/server.json";
+    private static final String DEFAULT_ORIGIN = "https://sitararoyale.tech";
     private static final String POINTER_KEY = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE+1OBqTvo9V88iRNXfhZfmChmfrge3njLCvMOzsm8TLgtmKRZWcuj7O0ouHH98b0MISJtNtpmxjULErQzDK6uXg==";
-    private static final String VERSION_LABEL = "v20 · Sitara Royale";
+    private static final String VERSION_LABEL = "v26 · Sitara Royale";
     private static final int PICK = 77;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private ValueCallback<Uri[]> pendingChooser;
@@ -67,7 +67,7 @@ public final class MainActivity extends Activity {
         if(Build.VERSION.SDK_INT>=30){getWindow().setDecorFitsSystemWindows(false);root.setOnApplyWindowInsetsListener((v,insets)->{android.graphics.Insets ime=insets.getInsets(android.view.WindowInsets.Type.ime());v.setPadding(0,0,0,ime.bottom);return insets;});}
         goImmersive();
         setContentView(root);
-        origin=getPreferences(MODE_PRIVATE).getString("server","");
+        origin=getPreferences(MODE_PRIVATE).getString("server2","");
         start();
     }
     private String fetchSignedAddress(){
@@ -112,7 +112,7 @@ public final class MainActivity extends Activity {
             ui.post(()->{
                 if(mine!=attempt||isFinishing()||isDestroyed())return;
                 pointerDone=true;
-                if(useSigned){origin=signed;getPreferences(MODE_PRIVATE).edit().putString("server",origin).apply();mainError=false;if(web!=null)web.loadUrl(origin+"/");}
+                if(useSigned){origin=signed;getPreferences(MODE_PRIVATE).edit().putString("server2",origin).apply();mainError=false;if(web!=null)web.loadUrl(origin+"/");}
                 else if(useDefault){origin=DEFAULT_ORIGIN;mainError=false;if(web!=null)web.loadUrl(origin+"/");}
                 else if(mainError||origin.isEmpty())showOffline();
             });
@@ -204,7 +204,7 @@ public final class MainActivity extends Activity {
             Uri uri=Uri.parse(input);String host=uri.getHost();
             if(!"https".equalsIgnoreCase(uri.getScheme())||host==null||host.equals("localhost")||host.equals("127.0.0.1")||uri.getUserInfo()!=null||(uri.getPath()!=null&&!uri.getPath().isEmpty())||uri.getQuery()!=null||uri.getFragment()!=null){status.setText("Use the HTTPS domain root supplied by your administrator, without a path, password, or query.");return;}
             final String candidate=input;connect.setEnabled(false);status.setText("Checking the game server…");
-            new Thread(()->{String failure=null;HttpURLConnection connection=null;try{connection=(HttpURLConnection)new URL(candidate+"/api/health").openConnection();connection.setConnectTimeout(10000);connection.setReadTimeout(10000);connection.setInstanceFollowRedirects(false);connection.setRequestProperty("Accept","application/json");if(connection.getResponseCode()!=200)throw new Exception("The server did not allow access. Ask the administrator to check its public HTTPS setup.");InputStream in=connection.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] bytes=new byte[1024];int n;while((n=in.read(bytes))!=-1){out.write(bytes,0,n);if(out.size()>16000)throw new Exception("Unexpected server response.");}in.close();JSONObject data=new JSONObject(out.toString("UTF-8"));if(!data.optBoolean("ok")||!"virtual-coins".equals(data.optString("currency")))throw new Exception("This address is not a compatible Sitara game server.");}catch(Exception ex){failure=ex.getMessage();if(failure==null)failure="Cannot reach the server. Check the address and internet connection.";}finally{if(connection!=null)connection.disconnect();}final String message=failure;runOnUiThread(()->{if(isFinishing()||isDestroyed())return;connect.setEnabled(true);if(message!=null){status.setText(message);return;}origin=candidate;getPreferences(MODE_PRIVATE).edit().putString("server",origin).apply();start();});}).start();
+            new Thread(()->{String failure=null;HttpURLConnection connection=null;try{connection=(HttpURLConnection)new URL(candidate+"/api/health").openConnection();connection.setConnectTimeout(10000);connection.setReadTimeout(10000);connection.setInstanceFollowRedirects(false);connection.setRequestProperty("Accept","application/json");if(connection.getResponseCode()!=200)throw new Exception("The server did not allow access. Ask the administrator to check its public HTTPS setup.");InputStream in=connection.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] bytes=new byte[1024];int n;while((n=in.read(bytes))!=-1){out.write(bytes,0,n);if(out.size()>16000)throw new Exception("Unexpected server response.");}in.close();JSONObject data=new JSONObject(out.toString("UTF-8"));if(!data.optBoolean("ok")||!"virtual-coins".equals(data.optString("currency")))throw new Exception("This address is not a compatible Sitara game server.");}catch(Exception ex){failure=ex.getMessage();if(failure==null)failure="Cannot reach the server. Check the address and internet connection.";}finally{if(connection!=null)connection.disconnect();}final String message=failure;runOnUiThread(()->{if(isFinishing()||isDestroyed())return;connect.setEnabled(true);if(message!=null){status.setText(message);return;}origin=candidate;getPreferences(MODE_PRIVATE).edit().putString("server2",origin).apply();start();});}).start();
         });
     }
     private final class NativeBridge{
@@ -223,6 +223,27 @@ public final class MainActivity extends Activity {
         }
         @JavascriptInterface public String kvGet(String k){try{return getSharedPreferences("kv",MODE_PRIVATE).getString(k,"");}catch(Exception e){return "";}}
         @JavascriptInterface public void kvSet(String k,String v){try{android.content.SharedPreferences.Editor e=getSharedPreferences("kv",MODE_PRIVATE).edit();if(v==null||v.isEmpty())e.remove(k);else e.putString(k,v);e.apply();}catch(Exception ignored){}}
+        @JavascriptInterface public boolean openUrl(final String url){
+            try{
+                final Uri u=Uri.parse(url);String sc=u.getScheme()==null?"":u.getScheme().toLowerCase();
+                if(!(sc.equals("https")||sc.equals("http")||sc.equals("whatsapp")||sc.equals("tg")))return false;
+                runOnUiThread(()->{
+                    try{
+                        String host=u.getHost()==null?"":u.getHost().toLowerCase();Intent i;
+                        if(sc.startsWith("http")&&(host.equals("wa.me")||host.equals("api.whatsapp.com"))){
+                            String phone=u.getPath()==null?"":u.getPath().replace("/","");if(phone.isEmpty()&&u.getQueryParameter("phone")!=null)phone=u.getQueryParameter("phone");
+                            phone=phone.replaceAll("[^0-9]","");String text=u.getQueryParameter("text");
+                            Uri.Builder b=new Uri.Builder().scheme("whatsapp").authority("send");if(!phone.isEmpty())b.appendQueryParameter("phone",phone);if(text!=null)b.appendQueryParameter("text",text);
+                            i=new Intent(Intent.ACTION_VIEW,b.build());
+                        }else i=new Intent(Intent.ACTION_VIEW,u);
+                        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                        try{startActivity(i);}
+                        catch(android.content.ActivityNotFoundException e1){Intent j=new Intent(Intent.ACTION_VIEW,u);j.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);startActivity(j);}
+                    }catch(Exception ex){try{android.widget.Toast.makeText(MainActivity.this,"Could not open the link. Is the app installed?",android.widget.Toast.LENGTH_LONG).show();}catch(Exception ignored){}}
+                });
+                return true;
+            }catch(Exception e){return false;}
+        }
         @JavascriptInterface public void share(final String text){runOnUiThread(()->{try{Intent i=new Intent(Intent.ACTION_SEND);i.setType("text/plain");i.putExtra(Intent.EXTRA_TEXT,text);startActivity(Intent.createChooser(i,"Share"));}catch(Exception ignored){}});}
         /* download-once: list of [path,version] pairs in, the ones not yet stored on the phone out */
         @JavascriptInterface public String missing(String json){

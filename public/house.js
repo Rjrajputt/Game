@@ -40,7 +40,7 @@ const ChipMess={
     }
   }
 };
-const PICKS={dice:'#dc-under,#dc-over',coin:'#cn-h,#cn-t',andar:'#ab-sa,#ab-sb',redblack:'.g4-zones button',jhandi:'.g4-sym',horse:'.hr2-cell',rally:'.g4-cp'};
+const PICKS={coin:'#cn-h,#cn-t',andar:'#ab-sa,#ab-sb',redblack:'.g4-zones button',jhandi:'.g4-sym',horse:'.hr2-cell',rally:'.g4-cp'};
 function syncPicks(){
   if(!st||st.mode!=='solo')return;const sel=PICKS[st.game];if(!sel)return;
   const b=(typeof bet==='number')?bet:0;

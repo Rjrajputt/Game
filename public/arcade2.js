@@ -1,6 +1,6 @@
 'use strict';
-/* Ten more original games: Gem Mines, Sky Tower, Hi-Lo Cards, Lucky Dice, Star Limbo, Royal Coin,
-   Fortune Wheel, Lucky Keno, Golden Scratch, Fruit Frenzy. Outcomes always come from the server;
+/* Ten more original games: Gem Mines, Sky Tower, Star Limbo, Royal Coin,
+   Lucky Keno, Golden Scratch, Fruit Frenzy. Outcomes always come from the server;
    animation only presents them. All motion is driven by JavaScript (requestAnimationFrame), so it keeps
    working on phones that turn system animations off. */
 (function(){
@@ -8,11 +8,8 @@
 META.push(
  {id:'mines',name:'Gem Mines',cat:'arcade',sub:'Find gems · Avoid mines',img:'tile-mines',badge:'NEW'},
  {id:'tower',name:'Sky Tower',cat:'arcade',sub:'Climb floors · Cash out',img:'tile-tower',badge:'NEW'},
- {id:'hilo',name:'Hi-Lo Cards',cat:'cards',sub:'Higher or lower · Build a streak',img:'tile-hilo',badge:'NEW'},
- {id:'dice',name:'Lucky Dice',cat:'arcade',sub:'Roll under or over · You set the odds',img:'tile-dice',badge:'NEW'},
  {id:'limbo',name:'Star Limbo',cat:'arcade',sub:'Pick a target · Beat the star',img:'tile-limbo',badge:'NEW'},
  {id:'coin',name:'Royal Coin',cat:'arcade',sub:'Heads or tails · 1.92×',img:'tile-coin',badge:'NEW'},
- {id:'wheel',name:'Fortune Wheel',cat:'arcade',sub:'Spin the wheel · 3 risk levels',img:'tile-wheel',badge:'NEW'},
  {id:'keno',name:'Lucky Keno',cat:'arcade',sub:'Pick up to 10 · 10 balls drawn',img:'tile-keno',badge:'NEW'},
  {id:'scratch',name:'Golden Scratch',cat:'arcade',sub:'Scratch · Match three gems',img:'tile-scratch',badge:'NEW'},
  {id:'fruit',name:'Fruit Frenzy',cat:'slots',sub:'3 reels · Classic fruit slot',img:'tile-fruit',badge:'NEW'}
@@ -20,11 +17,8 @@ META.push(
 BANNERS.push(
  {img:'banner-mines',eyebrow:'NEW ARCADE',title:'Gem Mines',text:'Open gems, dodge mines, cash out',game:'mines',cta:'PLAY NOW'},
  {img:'banner-tower',eyebrow:'NEW ARCADE',title:'Sky Tower',text:'Climb 8 floors · Pick the safe tile',game:'tower',cta:'CLIMB'},
- {img:'banner-hilo',eyebrow:'NEW CARDS',title:'Hi-Lo Cards',text:'Higher or lower · Build a streak',game:'hilo',cta:'PLAY NOW'},
- {img:'banner-dice',eyebrow:'NEW ARCADE',title:'Lucky Dice',text:'Set your own win chance',game:'dice',cta:'ROLL'},
  {img:'banner-limbo',eyebrow:'NEW ARCADE',title:'Star Limbo',text:'Aim high · Beat the star',game:'limbo',cta:'PLAY NOW'},
  {img:'banner-coin',eyebrow:'NEW ARCADE',title:'Royal Coin',text:'Heads or tails · Pays 1.92×',game:'coin',cta:'FLIP'},
- {img:'banner-wheel',eyebrow:'NEW ARCADE',title:'Fortune Wheel',text:'Up to 20× on one spin',game:'wheel',cta:'SPIN'},
  {img:'banner-keno',eyebrow:'NEW ARCADE',title:'Lucky Keno',text:'Pick your numbers · Up to 500×',game:'keno',cta:'PLAY NOW'},
  {img:'banner-scratch',eyebrow:'NEW ARCADE',title:'Golden Scratch',text:'Scratch and match three gems',game:'scratch',cta:'SCRATCH'},
  {img:'banner-fruit',eyebrow:'NEW SLOT',title:'Fruit Frenzy',text:'Classic 3 reels · Up to 500×',game:'fruit',cta:'SPIN'}
@@ -32,11 +26,8 @@ BANNERS.push(
 Object.assign(RULES,{
  mines:'<p>The board has 25 tiles hiding gems and mines. Choose from 1 to 24 mines, press START, then open tiles one at a time. Every gem raises your multiplier; more mines raise it faster.</p><ul><li>Cash out any time after your first gem.</li><li>Opening a mine loses the stake.</li><li>Mine positions are set by the server when the round starts and cannot change.</li><li>Maximum multiplier 500×.</li></ul>',
  tower:'<p>Climb 8 floors. On each floor tap one tile; some tiles are broken. Easy: 1 broken in 4. Medium: 1 in 3. Hard: 1 in 2. Expert: 2 in 3.</p><ul><li>Each safe floor raises the multiplier.</li><li>Cash out after any floor.</li><li>The server decides the floor only when you tap, so a pattern cannot be guessed.</li><li>Maximum multiplier 500×.</li></ul>',
- hilo:'<p>A card is shown. Guess whether the next card is higher or lower. A matching rank counts as a win for either guess, so the odds shown on each button already include it.</p><ul><li>Each correct guess multiplies your winnings by 0.96 ÷ chance.</li><li>Cash out after any correct guess.</li><li>You can skip to a new card for free (up to 20 times a round).</li><li>A guess that cannot lose (higher on an Ace, lower on a King) is disabled.</li></ul>',
- dice:'<p>The server rolls a number from 0.00 to 99.99. Choose Roll Under or Roll Over and set your win chance from 2% to 95%. A smaller chance pays more: payout = bet × 96 ÷ chance.</p><p>Example: 50% chance pays 1.92×; 10% pays 9.60×.</p>',
  limbo:'<p>Choose a target multiplier from 1.01× to 500×. The server then decides how high the star climbs. If the star reaches your target, you win bet × target. Chance of winning = 96 ÷ target.</p>',
  coin:'<p>Pick heads or tails. The server flips a fair coin. Win and you get 1.92× your bet.</p>',
- wheel:'<p>The wheel has 30 segments. Pick low, medium or high risk: low has more small wins, high has many empty segments but pays up to 20×. The server picks the segment; the wheel then stops on it.</p>',
  keno:'<p>Pick 1 to 10 numbers from 1 to 40. The server draws 10 numbers. The more of your picks are drawn, the more you win; the paytable below the board updates with the number of picks you made. Maximum 500×.</p>',
  scratch:'<p>A 3×3 card with nine hidden gems. Scratch with your finger or tap REVEAL ALL. Three matching gems win the prize shown for that gem (2× up to 500×). The result is decided by the server before you scratch.</p>',
  fruit:'<p>Three reels, one payline in the middle. Three matching symbols win: cherry 8×, lemon 12×, orange 20×, grape 40×, bell 80×, star 200×, seven 500×. Any two cherries on the line pay 2×.</p>'
@@ -210,101 +201,6 @@ async function restore(r,balance){
 Games.tower={open,close(){},refresh:()=>{if($('#tw-start'))buttons()},restore};
 })();
 
-/* ================= HI-LO CARDS ================= */
-(function(){
-const R=['A','2','3','4','5','6','7','8','9','10','J','Q','K'],S=['♠','♥','♦','♣'];
-let suitSeed=0;
-const suit=(n)=>S[(n*3+suitSeed)%4],red=s=>s==='♥'||s==='♦';
-const face=(rank)=>{const s=suit(rank);return `<span class="hl-r ${red(s)?'red':''}">${R[rank-1]}</span><span class="hl-s ${red(s)?'red':''}">${s}</span>`};
-function paint(r){
-  const c=$('#hl-card');c.classList.remove('back');c.innerHTML=r?face(r.card):'<span class="hl-q">?</span>';if(!r)c.classList.add('back');
-  $('#hl-mult').textContent=x2(r?.multiplier||1);
-  $('#hl-cash').textContent=r&&r.steps?fmt(Math.floor(r.bet*r.multiplier)):'0';
-  $('#hl-trail').innerHTML=(r?.trail||[]).slice(-8).map(t=>`<i class="${t.ok===false?'bad':''}">${R[t.from-1]}${t.dir==='hi'?'↑':'↓'}${R[t.to-1]}</i>`).join('');
-  const act=r&&r.status==='active';
-  const hi=$('#hl-hi'),lo=$('#hl-lo');
-  if(hi){hi.disabled=!act||busy||r.hiNext==null;lo.disabled=!act||busy||r.loNext==null;
-    hi.innerHTML=act&&r.hiNext!=null?`HIGHER OR SAME<small>${(r.hiChance*100).toFixed(0)}% · ${x2(r.hiNext)}</small>`:'HIGHER OR SAME<small>—</small>';
-    lo.innerHTML=act&&r.loNext!=null?`LOWER OR SAME<small>${(r.loChance*100).toFixed(0)}% · ${x2(r.loNext)}</small>`:'LOWER OR SAME<small>—</small>';
-    $('#hl-skip').disabled=!act||busy||r.skips>=20;$('#hl-collect').disabled=!act||busy||!r.steps;
-    $('#hl-collect').textContent=r&&r.steps?'COLLECT '+fmt(Math.floor(r.bet*r.multiplier)):'COLLECT';}
-}
-async function flip(html){const c=$('#hl-card');await tween(160,t=>{c.style.transform=`scaleX(${1-t})`},easeOut);c.innerHTML=html;await tween(180,t=>{c.style.transform=`scaleX(${t})`},easeOut);c.style.transform=''}
-function buttons(){
-  const act=roundActive()&&round.game==='hilo';
-  $('#hl-idle').classList.toggle('hidden',act);$('#hl-play').classList.toggle('hidden',!act);
-  $('#hl-start').disabled=busy;$('#hl-start').textContent=round&&round.status==='done'&&round.game==='hilo'?'PLAY AGAIN':'DEAL CARD';
-  if(act)paint(round);
-}
-async function start(){
-  if(busy)return;lock(true);setWin(0,false);suitSeed=Math.floor(Math.random()*4);
-  try{const data=await startRound({});round=data.round;setBalance(data.balance,false);sfx.card();paint(round);message('Will the next card be higher or lower?')}
-  catch(e){fail(e)}finally{lock(false);buttons()}
-}
-async function guess(dir){
-  if(busy||!roundActive())return;lock(true);
-  try{
-    const prev=round.card;const data=await sendAction(dir);const r=data.round;
-    suitSeed=(suitSeed+1)%4;sfx.card();await flip(face(r.card));
-    round=r;
-    if(r.status==='active'){sfx.win(1);paint(r);message(`Correct! ${x2(r.multiplier)} so far — go on or collect`)}
-    else if(r.payout>0){paint(r);await settleFx(r,data.balance,$('#hl-card'))}
-    else{if(r.trail.length)r.trail[r.trail.length-1].ok=false;paint(r);$('#hl-card').classList.add('shake');await sleep(350);$('#hl-card').classList.remove('shake');await settleFx(r,data.balance,null)}
-  }catch(e){fail(e)}finally{lock(false);buttons();refreshControls()}
-}
-async function skip(){
-  if(busy||!roundActive())return;lock(true);
-  try{const data=await sendAction('skip');suitSeed=(suitSeed+1)%4;sfx.card();await flip(face(data.round.card));round=data.round;paint(round)}
-  catch(e){fail(e)}finally{lock(false);buttons();refreshControls()}
-}
-async function collect(){
-  if(busy||!roundActive())return;lock(true);
-  try{const data=await sendAction('collect');round=data.round;paint(round);await settleFx(round,data.balance,$('#hl-card'))}
-  catch(e){fail(e)}finally{lock(false);buttons();refreshControls()}
-}
-function open(){
-  $('#extra-controls').innerHTML='';
-  stage(hud(['MULTIPLIER','hl-mult','1.00×'],['HI-LO','hl-title','CARDS'],['CASH OUT','hl-cash','0'])+'<div class="hl-table"><div class="hl-card back" id="hl-card"><span class="hl-q">?</span></div><div class="hl-trail" id="hl-trail"></div></div>');
-  actions('<div class="act2" id="hl-idle"><button class="btn-gold big" id="hl-start">DEAL CARD</button></div><div class="act2 hl-pl hidden" id="hl-play"><div class="hl-row"><button class="btn-outline hl-b up" id="hl-hi">HIGHER OR SAME</button><button class="btn-outline hl-b dn" id="hl-lo">LOWER OR SAME</button></div><div class="hl-row"><button class="btn-outline" id="hl-skip">SKIP CARD</button><button class="btn-gold" id="hl-collect">COLLECT</button></div></div>');
-  $('#hl-start').onclick=start;$('#hl-hi').onclick=()=>guess('hi');$('#hl-lo').onclick=()=>guess('lo');$('#hl-skip').onclick=skip;$('#hl-collect').onclick=collect;
-  buttons();
-}
-async function restore(r){lock(true);try{round=r;paint(r);message(r.status==='active'?`${x2(r.multiplier)} so far — go on or collect`:r.label)}finally{lock(false);buttons()}}
-Games.hilo={open,close(){},refresh:()=>{if($('#hl-start'))buttons()},restore};
-})();
-
-/* ================= LUCKY DICE ================= */
-(function(){
-let dir='under';
-const chance=()=>+($('#dc-chance')?.value||50);
-const mult=()=>f2(.96*100/chance());
-function info(){
-  const ch=chance();$('#dc-ch').textContent=ch+'%';$('#dc-mu').textContent=x2(mult());
-  $('#dc-under').classList.toggle('on',dir==='under');$('#dc-over').classList.toggle('on',dir==='over');
-  const z=$('#dc-zone');if(dir==='under'){z.style.left='0';z.style.right=(100-ch)+'%'}else{z.style.right='0';z.style.left=(100-ch)+'%'}
-  $('#dc-lbl').textContent=dir==='under'?`Roll UNDER ${ch.toFixed(2)}`:`Roll OVER ${(100-ch).toFixed(2)} or higher`;
-}
-async function roll(){
-  await instant({dir,chance:chance()},async r=>{
-    const num=$('#dc-num'),mk=$('#dc-mark');num.className='dc-num';mk.style.opacity='0';
-    sfx.spin();
-    await tween(900,(t)=>{num.textContent=(Math.random()*99.99).toFixed(2);if(Math.random()<.35)sfx.tick(Math.floor(Math.random()*8))});
-    num.textContent=r.roll.toFixed(2);mk.style.left=r.roll+'%';mk.style.opacity='1';mk.className='dc-mark '+(r.win?'win':'lose');
-    num.className='dc-num '+(r.win?'win':'lose');sfx.chip();await sleep(250);
-  },()=>$('#dc-num'));
-}
-function open(){
-  dir='under';
-  $('#extra-controls').innerHTML='';
-  stage(`<div class="dc"><div class="dc-top"><div><small>WIN CHANCE</small><b id="dc-ch">50%</b></div><div><small>PAYOUT</small><b id="dc-mu">1.92×</b></div></div><div class="dc-num" id="dc-num">00.00</div><div class="dc-lbl" id="dc-lbl"></div><div class="dc-track"><i class="dc-zone" id="dc-zone"></i><i class="dc-mark" id="dc-mark"></i></div><div class="dc-scale"><span>0</span><span>25</span><span>50</span><span>75</span><span>100</span></div><div class="dc-ctl"><div class="dc-dir"><button id="dc-under" class="btn-outline on">ROLL UNDER</button><button id="dc-over" class="btn-outline">ROLL OVER</button></div><input type="range" id="dc-chance" min="2" max="95" step="1" value="50" aria-label="Win chance"></div></div>`);
-  actions('<button class="btn-gold big" id="dc-go">ROLL DICE</button>');
-  $('#dc-go').onclick=roll;$('#dc-chance').oninput=()=>{info();sfx.tick(Math.round(chance()/12))};
-  $('#dc-under').onclick=()=>{dir='under';info();sfx.click()};$('#dc-over').onclick=()=>{dir='over';info();sfx.click()};
-  info();
-}
-Games.dice={open,close(){},refresh:()=>{const g=$('#dc-go');if(g){g.disabled=busy;$('#dc-chance').disabled=busy;$('#dc-under').disabled=busy;$('#dc-over').disabled=busy}}};
-})();
-
 /* ================= STAR LIMBO ================= */
 (function(){
 const target=()=>{const v=parseFloat($('#lb-target')?.value);return Number.isFinite(v)?Math.round(v*100)/100:NaN};
@@ -351,82 +247,6 @@ function open(){
   $('#cn-go').onclick=flip;$('#cn-h').onclick=()=>{pick='heads';sel();sfx.click()};$('#cn-t').onclick=()=>{pick='tails';sel();sfx.click()};
 }
 Games.coin={open,close(){},refresh:()=>{const g=$('#cn-go');if(g){g.disabled=busy;$('#cn-h').disabled=busy;$('#cn-t').disabled=busy}}};
-})();
-
-/* ================= FORTUNE WHEEL ================= */
-(function(){
-let lastHit=-1,canvas,c,rot=0,segs=[],ro=null,hist=[],spinning=false,lastMult=null,idleT=0;
-const risk=()=>$('#wh-risk')?.value||'medium';
-const col=m=>m===0?['#2a1a55','#3a2670']:m<2?['#6a4cf0','#8a6cff']:m<3?['#18b6c8','#38d6e8']:m<6?['#2fdc8a','#5fe8a8']:m<12?['#ffb02e','#ffd36b']:['#ff4d6d','#ff8aa0'];
-function size(){const dpr=Math.min(2,devicePixelRatio||1),w=canvas.clientWidth,h=canvas.clientHeight;if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr)}c.setTransform(dpr,0,0,dpr,0,0);return {W:w,H:h}}
-function draw(hit=-1){
-  if(!canvas)return;const {W,H}=size();c.clearRect(0,0,W,H);
-  const T=performance.now()/1000,n=segs.length||30,a=Math.PI*2/n,R=Math.min(W,H-58)/2-18,cx=W/2,cy=H/2+16;
-  /* backdrop: glow + slow light beams */
-  const bg=c.createRadialGradient(cx,cy,R*.3,cx,cy,Math.max(W,H)*.75);bg.addColorStop(0,'#4a1a9a');bg.addColorStop(.55,'#1c0a4a');bg.addColorStop(1,'#07020f');c.fillStyle=bg;c.fillRect(0,0,W,H);
-  c.save();c.translate(cx,cy);c.rotate(T*.08);c.fillStyle='rgba(255,210,120,.06)';for(let i=0;i<12;i++){c.rotate(Math.PI/6);c.beginPath();c.moveTo(0,0);c.lineTo(Math.max(W,H),-34);c.lineTo(Math.max(W,H),34);c.closePath();c.fill()}c.restore();
-  for(let i=0;i<26;i++){const x=(i*97.3)%W,y=(i*53.7+T*6*(1+i%3))%H;c.fillStyle='rgba(255,255,255,'+(.15+.25*Math.abs(Math.sin(T*1.3+i)))+')';c.fillRect(x,y,1.6,1.6)}
-  c.save();c.translate(cx,cy);
-  /* gold rim with chasing bulbs */
-  const rg=c.createLinearGradient(-R,-R,R,R);rg.addColorStop(0,'#fff0a8');rg.addColorStop(.5,'#d9971a');rg.addColorStop(1,'#fff0a8');
-  c.shadowColor='rgba(255,180,40,.8)';c.shadowBlur=26;c.beginPath();c.arc(0,0,R+18,0,7);c.fillStyle=rg;c.fill();c.shadowBlur=0;
-  c.beginPath();c.arc(0,0,R+12,0,7);c.fillStyle='#2a0f52';c.fill();
-  const fast=spinning?10:2.5;
-  for(let i=0;i<n*1;i++){const ang=i*a-Math.PI/2,lit=((i+Math.floor(T*fast))%2)===0;c.beginPath();c.arc(Math.cos(ang)*(R+15),Math.sin(ang)*(R+15),3.1,0,7);c.fillStyle=lit?'#fffbe0':'#8a5a10';if(lit){c.shadowColor='#ffe27a';c.shadowBlur=9}c.fill();c.shadowBlur=0}
-  c.save();c.rotate(rot);
-  for(let i=0;i<n;i++){
-    const m=segs[i]??0,[c1,c2]=col(m),a0=i*a-a/2-Math.PI/2,a1=(i+1)*a-a/2-Math.PI/2;
-    c.beginPath();c.moveTo(0,0);c.arc(0,0,R,a0,a1);c.closePath();
-    const g=c.createRadialGradient(0,0,R*.15,0,0,R);g.addColorStop(0,c1);g.addColorStop(.75,c2);g.addColorStop(1,c1);c.fillStyle=g;c.fill();
-    /* gloss */
-    const gl=c.createLinearGradient(0,-R,0,0);gl.addColorStop(0,'rgba(255,255,255,.28)');gl.addColorStop(.5,'rgba(255,255,255,0)');c.fillStyle=gl;c.fill();
-    if(i===hit){c.fillStyle='rgba(255,255,255,.45)';c.fill()}
-    c.lineWidth=1.4;c.strokeStyle='rgba(255,226,140,.85)';c.stroke();
-    c.save();c.rotate(i*a);
-    if(m>0){const txt=(m%1?m.toFixed(1):m)+'×',big=m>=6;c.font=`900 ${Math.max(10,R*(big?.12:.1))}px system-ui,sans-serif`;c.textAlign='center';c.textBaseline='middle';c.lineWidth=Math.max(2.5,R*.022);c.strokeStyle='rgba(20,5,40,.85)';c.lineJoin='round';c.strokeText(txt,0,-R*.8);c.fillStyle=m>=12?'#fff4a8':'#fff';c.fillText(txt,0,-R*.8);
-      if(m>=6){c.fillStyle='#fff8c0';c.font=`${Math.max(8,R*.07)}px system-ui`;c.fillText('★',0,-R*.62)}}
-    else{c.fillStyle='rgba(255,255,255,.28)';c.font=`900 ${Math.max(9,R*.09)}px system-ui,sans-serif`;c.textAlign='center';c.textBaseline='middle';c.fillText('✕',0,-R*.8)}
-    c.restore();
-  }
-  /* pegs */
-  for(let i=0;i<n;i++){const ang=i*a-a/2-Math.PI/2;c.beginPath();c.arc(Math.cos(ang)*(R-3),Math.sin(ang)*(R-3),2.6,0,7);c.fillStyle='#fff3b0';c.shadowColor='#ffcf4a';c.shadowBlur=5;c.fill();c.shadowBlur=0}
-  c.restore();
-  /* hub */
-  const hr=R*.24,hg=c.createRadialGradient(-hr*.3,-hr*.3,2,0,0,hr);hg.addColorStop(0,'#fff6c8');hg.addColorStop(.5,'#f0b72a');hg.addColorStop(1,'#8a5200');
-  c.beginPath();c.arc(0,0,hr+5,0,7);c.fillStyle='#2a0f52';c.fill();c.beginPath();c.arc(0,0,hr,0,7);c.fillStyle=hg;c.fill();c.lineWidth=2;c.strokeStyle='#fff3b0';c.stroke();
-  c.textAlign='center';c.textBaseline='middle';
-  if(lastMult!=null&&!spinning){c.fillStyle='#3a1a00';c.font=`900 ${hr*.8}px system-ui,sans-serif`;c.fillText((lastMult%1?lastMult.toFixed(1):lastMult)+'×',0,1)}
-  else{c.fillStyle='#7a3a00';c.font=`900 ${hr*1.2}px system-ui,sans-serif`;c.fillText('★',0,2)}
-  /* pointer: wobbles as the pegs pass it */
-  const wob=spinning?Math.sin((((-rot%a)+a)%a)/a*Math.PI)*.35:0;
-  c.save();c.translate(0,-R-6);c.rotate(wob);c.shadowColor='rgba(0,0,0,.7)';c.shadowBlur=8;c.shadowOffsetY=3;
-  c.beginPath();c.moveTo(0,22);c.lineTo(-13,-8);c.quadraticCurveTo(0,-18,13,-8);c.closePath();const pg=c.createLinearGradient(0,-14,0,22);pg.addColorStop(0,'#fff6c8');pg.addColorStop(1,'#d08a10');c.fillStyle=pg;c.fill();c.shadowBlur=0;c.shadowOffsetY=0;c.lineWidth=1.5;c.strokeStyle='#7a4a00';c.stroke();
-  c.beginPath();c.arc(0,-2,4.2,0,7);c.fillStyle='#e5304f';c.fill();c.restore();
-  c.restore();
-}
-function renderHist(){const el=$('#wh-hist');if(el)el.innerHTML=hist.map(v=>{const [c1]=col(v);return `<i style="background:${c1};color:${v>=3&&v<12?'#2b1600':'#fff'}">${v}×</i>`}).join('')}
-async function setRisk(){await cfg();segs=CFG.wheel[risk()];draw()}
-async function spin(){
-  await instant({risk:risk()},async r=>{
-    segs=r.segments;const n=segs.length,a=Math.PI*2/n,spins=5+Math.floor(Math.random()*2);
-    const target=-(r.segment*a)+(Math.random()-.5)*a*.7,from=rot;
-    const final=from-(from%(Math.PI*2))+Math.PI*2*(spins)+(((target)%(Math.PI*2))+Math.PI*2)%(Math.PI*2);
-    let last=-1;sfx.spin();spinning=true;lastHit=-1;
-    await tween(4200,(t)=>{rot=from+(final-from)*t;draw();const k=Math.floor(((-rot%(Math.PI*2))+Math.PI*2)/a+.5);if(k!==last){last=k;sfx.wheel(k)}},t=>1-Math.pow(1-t,4));
-    rot=final;spinning=false;lastHit=r.segment;draw(r.segment);sfx.chip();lastMult=r.multiplier;hist.unshift(r.multiplier);hist=hist.slice(0,7);renderHist();draw(r.segment);await sleep(300);
-  },()=>$('#wh-canvas'));
-  draw();
-}
-function open(){
-  rot=0;lastMult=null;clearInterval(idleT);$('#extra-controls').innerHTML='<select id="wh-risk" aria-label="Risk level"><option value="low">Low risk · up to 3×</option><option value="medium" selected>Medium risk · up to 10×</option><option value="high">High risk · up to 20×</option></select>';
-  stage('<div class="wh"><div class="wh-hist" id="wh-hist"></div><canvas id="wh-canvas" aria-label="Fortune wheel"></canvas></div>');
-  canvas=$('#wh-canvas');c=canvas.getContext('2d');actions('<button class="btn-gold big" id="wh-go">SPIN WHEEL</button>');
-  $('#wh-go').onclick=spin;$('#wh-risk').onchange=()=>{sfx.click();setRisk()};
-  ro?.disconnect();ro=new ResizeObserver(()=>draw());ro.observe($('#game-stage'));
-  renderHist();setRisk().catch(fail);
-  idleT=setInterval(()=>{if(canvas&&!spinning&&document.body.contains(canvas))draw(lastHit)},110);
-}
-Games.wheel={open,close(){ro?.disconnect();clearInterval(idleT)},refresh:()=>{const g=$('#wh-go');if(g){g.disabled=busy;$('#wh-risk').disabled=busy||roundActive()}}};
 })();
 
 /* ================= LUCKY KENO ================= */

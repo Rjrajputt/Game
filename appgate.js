@@ -13,7 +13,7 @@ function loadKey() {
 const KEY = loadKey(), MARK = ' VelvetRoyaleApp/' + KEY;
 const isMarked = ua => { ua = String(ua || ''); const i = ua.indexOf(MARK); return i >= 0 && (i + MARK.length === ua.length || /\s/.test(ua[i + MARK.length])); };
 const OPEN = process.env.ALLOW_BROWSER === '1';
-const PAGES = /^\/(download|app\.apk|download\.css|mark\.svg|favicon\.ico|robots\.txt|server\.json|admin|admin\.html|admin[a-z-]*\.(js|css)|r\/\d{4,9})$/;
+const PAGES = /^\/(download|app\.apk|download\.css|art\/dl-page\.jpg|mark\.svg|favicon\.ico|robots\.txt|server\.json|admin|admin\.html|admin[a-z-]*\.(js|css)|r\/\d{4,9})$/;
 const API_OPEN = /^\/api\/(health|login|logout|me|password)$|^\/api\/admin(\/|$)/;
 module.exports = function appGate(app) {
   app.use((req, res, next) => {

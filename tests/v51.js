@@ -1,3 +1,4 @@
+process.env.REQUIRE_BINDING=process.env.REQUIRE_BINDING||'1';
 // v51: game withdrawal accounts and commission accounts are two separate lists; migration keeps old accounts in the game list
 const {spawn,spawnSync}=require('child_process'),path=require('path'),assert=require('assert'),http=require('http'),Database=require('better-sqlite3');
 const root=path.join(__dirname,'..'),PORT=3151,file='/tmp/v51-'+Date.now()+'.sqlite';

@@ -9,7 +9,7 @@ const reduceMotion=false;
 const Games={};
 const META=[
  {id:'dragon',name:'Dragon’s Vault',cat:'slots',sub:'5 reels · 9 lines · Free spins',img:'tile-dragon',badge:'HOT'},
- {id:'safari',name:'Savannah Gold',cat:'slots',sub:'Expanding wilds · Bonus wheel',img:'tile-safari',badge:'HOT'},
+ {id:'safari',name:'Savannah Gold',cat:'slots',sub:'Expanding wilds · Free spins',img:'tile-safari',badge:'HOT'},
  {id:'crash',name:'Skybound',cat:'arcade',sub:'Fly high · Collect in time',img:'tile-crash',badge:'LIVE'},
  {id:'chicken',name:'Chicken Crossing',cat:'arcade',sub:'Cross lanes · Cash out',img:'tile-chicken',badge:'NEW'},
  {id:'plinko',name:'Prism Plinko',cat:'arcade',sub:'Drop the ball · 3 risk levels',img:'tile-plinko',badge:''},
@@ -36,10 +36,12 @@ async function api(path,body,key){
   finally{clearTimeout(timer)}
 }
 function savePending(value){pending=value;try{if(value)localStorage.setItem('velvet-pending',JSON.stringify(value));else localStorage.removeItem('velvet-pending')}catch{}$('#recovery').classList.toggle('hidden',!pending)}
+let inflight=0;
 async function mutation(path,body,key){
-  key=key||crypto.randomUUID();savePending({path,body,key,userId:me.id});
+  key=key||crypto.randomUUID();savePending({path,body,key,userId:me.id});inflight++;
   try{const data=await api(path,body,key);savePending(null);return data}
   catch(e){if(e.status&&e.status<500)savePending(null);throw e}
+  finally{inflight--}
 }
 
 /* ---------- wallet display ---------- */
@@ -155,7 +157,7 @@ async function sync(){
 /* ---------- lobby ---------- */
 const BANNERS=[
  {img:'banner-dragon',eyebrow:'SIGNATURE SLOT',title:'Dragon’s Vault',text:'9 paylines · Free spins · Golden wilds',game:'dragon',cta:'PLAY NOW'},
- {img:'banner-safari',eyebrow:'WILD COLLECTION',title:'Savannah Gold',text:'Expanding wilds · Bonus wheel up to 10×',game:'safari',cta:'PLAY NOW'},
+ {img:'banner-safari',eyebrow:'WILD COLLECTION',title:'Savannah Gold',text:'Expanding wilds · Up to 15 free spins',game:'safari',cta:'PLAY NOW'},
  {img:'banner-3',eyebrow:'ARCADE HIT',title:'Skybound',text:'Take off, climb, collect before the crash',game:'crash',cta:'FLY NOW'},
  {img:'banner-chicken',eyebrow:'ARCADE',title:'Chicken Crossing',text:'Cross the lanes · Cash out any time',game:'chicken',cta:'PLAY NOW'},
  {img:'banner-plinko',eyebrow:'ARCADE',title:'Prism Plinko',text:'Drop the ball · 3 risk levels',game:'plinko',cta:'DROP NOW'},
@@ -167,11 +169,12 @@ const BANNERS=[
 ];
 const RIBBON={slots:'SLOT',cards:'CARDS',live:'LIVE',arcade:'ARCADE'};
 const tileHTML=g=>`<button class="tile3" data-open="${g.id}" aria-label="Play ${esc(g.name)}"><span class="t3-img"><img src="/art/s/${g.img}.jpg?w=240" alt="" loading="lazy" decoding="async">${g.badge?`<em class="t3-badge ${g.badge.toLowerCase()}">${g.badge}</em>`:''}<span class="t3-rib">${RIBBON[g.live&&g.cat==='live'?'live':g.cat]}</span></span><b>${esc(g.name)}</b><small class="t3-st">Sitara Studios</small></button>`;
+const soonTile=()=>`<div class="tile3 soon" role="note" aria-label="More games coming soon"><span class="t3-img"><span class="soon-in"><i>★</i><b>MORE GAMES</b><em>COMING SOON</em></span></span><b>New games</b><small class="t3-st">On the way</small></div>`;
 function renderLobby(filter='all'){
   const list=META.filter(g=>filter==='all'||g.cat===filter||(filter==='live'&&g.live));
   $('#section-name').textContent=CATNAME[filter];$('#section-count').textContent=list.length+(list.length===1?' game':' games');
-  $('#game-grid').innerHTML=list.map(tileHTML).join('');
-  $('#hot-row').innerHTML=META.filter(g=>g.badge==='HOT'||g.badge==='LIVE'||g.badge==='NEW').concat(META.filter(g=>!g.badge)).map(tileHTML).join('');
+  $('#game-grid').innerHTML=list.map(tileHTML).join('')+(filter==='all'?soonTile():'');
+  $('#hot-row').innerHTML=META.filter(g=>g.badge==='HOT'||g.badge==='LIVE'||g.badge==='NEW').concat(META.filter(g=>!g.badge)).map(tileHTML).join('')+soonTile();
   $$('[data-open]').forEach(b=>{if(!b.closest('#slides'))b.onclick=()=>{sfx.click();openGame(b.dataset.open)}});
 }
 $('#hot-prev').onclick=()=>$('#hot-row').scrollBy({left:-$('#hot-row').clientWidth*.8,behavior:'smooth'});
@@ -211,7 +214,7 @@ function refreshControls(){
   Games[current]?.refresh?.();
 }
 function lock(on){busy=on;document.body.classList.toggle('busy',on);refreshControls()}
-const CHIP_GAMES=['crash','plinko','mines','tower','hilo','dice','limbo','coin','wheel','keno','scratch','andar','baccarat','sicbo','poker','patti','muflis','jokerpatti','redblack','war','jhandi','horse','rally'];
+const CHIP_GAMES=['crash','plinko','mines','tower','limbo','coin','keno','scratch','andar','baccarat','sicbo','poker','patti','muflis','jokerpatti','redblack','war','jhandi','horse','rally'];
 function openGame(id,resume=false){
   document.body.classList.toggle('chips-only',CHIP_GAMES.includes(id));
   if(!resume&&window.SAFE&&SAFE.needVerify&&window.openVerify){toast('Verify your email to play (free, 1 minute).');openVerify();return}
@@ -245,7 +248,7 @@ $('#leave-game').onclick=leaveGame;
 
 /* generic helper used by every game to start a round */
 async function startRound(extra={},{deduct=true}={}){
-  if(pending){toast('Recover your previous request before starting another round.');throw Object.assign(Error('pending'),{silent:true})}
+  if(pending&&!(await autoRecover())){toast('No connection. Check your internet, then try again.');throw Object.assign(Error('pending'),{silent:true})}
   const stake=extra.bet??bet;
   if(deduct&&me.balance<stake){const e=Error('Not enough VC. Open the Wallet to deposit.');e.needVC=true;throw e}
   if(deduct)showBal(me.balance-stake,true);
@@ -253,14 +256,37 @@ async function startRound(extra={},{deduct=true}={}){
   catch(e){showBal(me.balance,true);throw e}
 }
 async function sendAction(name,extra={}){
-  if(pending){toast('Recover the previous request first.');throw Object.assign(Error('pending'),{silent:true})}
+  if(pending&&!(await autoRecover())){toast('No connection. Check your internet, then try again.');throw Object.assign(Error('pending'),{silent:true})}
   return mutation('/api/action',{id:round.id,action:name,...extra});
 }
-$('#retry-request').onclick=async()=>{
-  if(!pending||busy)return;lock(true);const p=pending;
-  try{const data=await mutation(p.path,p.body,p.key);if(data.round){round=data.round;busy=false;openGame(round.game,true);busy=true;await Games[round.game].restore?.(data.round,data.balance)}await sync();toast('Round recovered. No duplicate bet was placed.')}
-  catch(e){toast(e.message)}finally{lock(false)}
-};
+/* A request whose answer never arrived (network drop, app in the background) is replayed with the SAME id, so the server never plays it twice.
+   This runs on its own before the next bet, when the app comes back, and when the player taps "Recover round". */
+let recovering=null;
+function autoRecover(){
+  if(!pending)return Promise.resolve(true);
+  if(recovering)return recovering;
+  recovering=(async()=>{
+    for(let w=0;inflight&&w<110;w++)await new Promise(r=>setTimeout(r,200));   /* let a request that is still on its way finish first */
+    if(!pending)return true;
+    const p=pending;
+    try{
+      const data=await api(p.path,p.body,p.key);
+      savePending(null);
+      if(data&&data.balance!=null)try{setBalance(data.balance,true)}catch{}
+      if(data&&data.round&&data.round.status==='active'&&Games[data.round.game]){round=data.round;const was=busy;busy=false;try{openGame(round.game,true);busy=true;await Games[round.game].restore?.(data.round,data.balance)}finally{busy=was}}
+      try{await sync()}catch{}
+      toast('Your last request was recovered. No bet was placed twice.');
+      return true;
+    }catch(e){
+      if(e&&e.status){savePending(null);try{await sync()}catch{}return true}   /* the server answered: nothing is left hanging */
+      return false;                                                              /* still offline: keep it and try again later */
+    }finally{recovering=null}
+  })();
+  return recovering;
+}
+$('#retry-request').onclick=async()=>{if(!pending)return;const ok=await autoRecover();if(!ok)toast('Still no connection. Check your internet.')};
+window.addEventListener('online',()=>{if(pending&&!inflight)autoRecover()});
+setInterval(()=>{if(pending&&me&&!inflight&&!document.hidden)autoRecover()},15000);
 
 /* ---------- account, history, help, rules ---------- */
 function profile(){

@@ -1,12 +1,12 @@
 'use strict';
-/* Ten additional ORIGINAL games: Gem Mines, Sky Tower, Hi-Lo Cards, Lucky Dice, Star Limbo, Royal Coin,
-   Fortune Wheel, Lucky Keno, Golden Scratch, Fruit Frenzy.
+/* Ten additional ORIGINAL games: Gem Mines, Sky Tower, Star Limbo, Royal Coin,
+   Lucky Keno, Golden Scratch, Fruit Frenzy.
    Every outcome comes from crypto.randomInt on the server. Return-to-player is below 100% for every game and
    is verified by tests/games2.test.js. Step games keep their secret layout in the saved round and reveal it only at the end. */
 const {payRound,ri}=require('./engine');
 const G3=require('./games3');
 const G4=require('./games4');
-const GAMES=['mines','tower','hilo','dice','limbo','coin','wheel','keno','scratch','fruit',...G3.GAMES,...G4.GAMES];
+const GAMES=['mines','tower','limbo','coin','keno','scratch','fruit',...G3.GAMES,...G4.GAMES];
 const EDGE=.96,MAXX=500;
 const err=(m,s=400)=>{const e=new Error(m);e.status=s;return e;};
 const f2=x=>Math.floor(x*100+1e-9)/100;
@@ -46,36 +46,6 @@ function towerAction(round,s,action,body){
 }
 const towerPub=(s,st)=>{const n=s.picks.length;return {difficulty:s.difficulty,width:TOWER[s.difficulty].w,bombsPerFloor:TOWER[s.difficulty].b,floorsTotal:FLOORS,picks:s.picks,history:s.floors,fell:!!s.fell,multiplier:n?towerMult(s.difficulty,n):1,next:(n<FLOORS)?towerMult(s.difficulty,n+1):null};};
 
-/* ---------- Hi-Lo Cards (infinite deck, tie counts as a win) ---------- */
-const hiloProb=(r,dir)=>dir==='hi'?(14-r)/13:r/13;
-const hiloStep=(r,dir)=>f2(EDGE/hiloProb(r,dir));
-const hiloStart=()=>({state:{card:1+ri(13),steps:0,mult:1,skips:0,trail:[]},status:'active',payout:0});
-function hiloAction(round,s,action,body){
-  if(action==='collect'){if(!s.steps)throw err('Make one correct guess before collecting.');return {state:s,done:true,payout:payRound(round.bet*s.mult),label:'Collected '+s.mult.toFixed(2)+'×'};}
-  if(action==='skip'){if(s.skips>=20)throw err('No more skips in this round.');s.skips++;s.card=1+ri(13);return {state:s,done:false};}
-  if(action!=='hi'&&action!=='lo')throw err('Invalid card action.');
-  const p=hiloProb(s.card,action);if(p>=1)throw err('That guess cannot lose — choose the other one or skip.');
-  const next=1+ri(13),win=action==='hi'?next>=s.card:next<=s.card;
-  s.trail.push({from:s.card,to:next,dir:action});if(s.trail.length>12)s.trail.shift();
-  if(!win){s.card=next;s.lost=true;return {state:s,done:true,payout:0,label:'Wrong guess — the card was '+RANKS[next-1]};}
-  /* multiplier is the exact product of (1/p) over all guesses times 0.96 */
-  s.raw=(s.raw||1)/p;s.steps++;s.card=next;s.mult=Math.min(MAXX,f2(EDGE*s.raw));
-  if(s.mult>=MAXX)return {state:s,done:true,payout:payRound(round.bet*s.mult),label:'Maximum reached! '+s.mult.toFixed(2)+'×'};
-  return {state:s,done:false};
-}
-const RANKS=['A','2','3','4','5','6','7','8','9','10','J','Q','K'];
-const hiloPub=(s,st)=>({card:s.card,steps:s.steps,multiplier:s.steps?s.mult:1,skips:s.skips,trail:s.trail,hiNext:hiloProb(s.card,'hi')<1?f2(EDGE*(s.raw||1)/hiloProb(s.card,'hi')):null,loNext:hiloProb(s.card,'lo')<1?f2(EDGE*(s.raw||1)/hiloProb(s.card,'lo')):null,hiChance:hiloProb(s.card,'hi'),loChance:hiloProb(s.card,'lo'),lost:!!s.lost});
-
-/* ---------- Lucky Dice: roll 0.00 – 99.99 ---------- */
-const diceMult=chance=>f2(EDGE*100/chance);
-function diceStart(body,bet){
-  const dir=body.dir,chance=body.chance;
-  if(dir!=='under'&&dir!=='over')throw err('Choose Roll Under or Roll Over.');
-  if(!Number.isInteger(chance)||chance<2||chance>95)throw err('Win chance must be a whole number from 2 to 95.');
-  const roll=ri(10000),win=dir==='under'?roll<chance*100:roll>=10000-chance*100,m=diceMult(chance),payout=win?payRound(bet*m):0;
-  return {state:{dir,chance,roll:roll/100,win,multiplier:m,label:win?'Rolled '+(roll/100).toFixed(2)+' — you win '+m.toFixed(2)+'×':'Rolled '+(roll/100).toFixed(2)+' — no win'},status:'done',payout};
-}
-
 /* ---------- Star Limbo ---------- */
 function limboStart(body,bet){
   const t=body.target;if(typeof t!=='number'||!Number.isFinite(t)||t<1.01||t>MAXX||Math.abs(t*100-Math.round(t*100))>1e-6)throw err('Choose a target between 1.01× and 500×.');
@@ -88,27 +58,6 @@ function coinStart(body,bet){
   const pick=body.pick;if(pick!=='heads'&&pick!=='tails')throw err('Pick heads or tails.');
   const side=ri(2)?'heads':'tails',win=side===pick;
   return {state:{pick,side,win,label:win?'It landed '+side+' — you win 1.92×':'It landed '+side+' — no win'},status:'done',payout:win?payRound(bet*1.92):0};
-}
-
-/* ---------- Fortune Wheel: 30 segments ---------- */
-const WHEEL={
-  low:[[0,10],[1.2,12],[1.5,5],[2,2],[3,1]],
-  medium:[[0,19],[1.5,6],[2,2],[2.8,1],[3,1],[10,1]],
-  high:[[0,26],[1.8,1],[2,1],[5,1],[20,1]]
-};
-function wheelLayout(risk){
-  /* spread the paying segments evenly around the wheel, zeros fill the gaps */
-  const cells=[];for(const [m,c] of WHEEL[risk])for(let i=0;i<c;i++)cells.push(m);
-  const nz=cells.filter(x=>x>0).sort((a,b)=>b-a),zs=cells.filter(x=>x===0),out=new Array(30).fill(null),step=30/nz.length;
-  nz.forEach((m,i)=>{let p=Math.floor(i*step+step/2)%30;while(out[p]!==null)p=(p+1)%30;out[p]=m;});
-  let z=0;for(let i=0;i<30;i++)if(out[i]===null)out[i]=zs[z++];
-  return out;
-}
-const WHEEL_SEG={low:wheelLayout('low'),medium:wheelLayout('medium'),high:wheelLayout('high')};
-function wheelStart(body,bet){
-  const risk=body.risk||'medium';if(!WHEEL[risk])throw err('Unknown risk level.');
-  const seg=ri(30),m=WHEEL_SEG[risk][seg];
-  return {state:{risk,segment:seg,multiplier:m,segments:WHEEL_SEG[risk],label:m>0?'The wheel stopped on '+m+'×':'The wheel stopped on 0×'},status:'done',payout:payRound(bet*m)};
 }
 
 /* ---------- Lucky Keno: 40 numbers, 10 drawn ---------- */
@@ -140,12 +89,11 @@ function fruitStart(body,bet){
 }
 
 /* ---------- dispatch ---------- */
-const starters={mines:minesStart,tower:towerStart,hilo:hiloStart,dice:diceStart,limbo:limboStart,coin:coinStart,wheel:wheelStart,keno:kenoStart,scratch:scratchStart,fruit:fruitStart};
+const starters={mines:minesStart,tower:towerStart,limbo:limboStart,coin:coinStart,keno:kenoStart,scratch:scratchStart,fruit:fruitStart};
 function start(game,bet,body){if(G3.GAMES.includes(game))return G3.start(game,bet,body||{});if(G4.GAMES.includes(game))return G4.start(game,bet,body||{});return starters[game](body||{},bet);}
 function action(round,state,act,body){
   if(round.game==='mines')return minesAction(round,state,act,body);
   if(round.game==='tower')return towerAction(round,state,act,body);
-  if(round.game==='hilo')return hiloAction(round,state,act,body);
   if(G3.GAMES.includes(round.game))return G3.action(round,state,act,body);if(G4.GAMES.includes(round.game))return G4.action(round,state,act,body);
   throw err('This game has no pending action.');
 }
@@ -153,7 +101,6 @@ function pub(game,s,status){
   if(G3.GAMES.includes(game))return G3.pub(game,s,status);if(G4.GAMES.includes(game))return G4.pub(game,s,status);
   if(game==='mines')return minesPub(s,status);
   if(game==='tower')return towerPub(s,status);
-  if(game==='hilo')return hiloPub(s,status);
   return s;
 }
 /* exact RTP helpers for tests / admin info */
@@ -161,12 +108,10 @@ function rtp(){
   const out={};
   const C=(n,k)=>{let r=1;for(let i=1;i<=k;i++)r=r*(n-k+i)/i;return r;};
   out.coin=.5*1.92;
-  out.dice50=.5*diceMult(50);
-  out.wheel=Object.fromEntries(Object.entries(WHEEL).map(([k,v])=>[k,v.reduce((a,[m,c])=>a+m*c,0)/30]));
   out.keno=Object.fromEntries(Object.entries(KENO).map(([p,t])=>[p,Object.entries(t).reduce((a,[h,m])=>a+m*C(10,+h)*C(30,+p-+h)/C(40,+p),0)]));
   out.scratch=SCRATCH_SYMS.reduce((a,s)=>a+s.m*s.p/10000,0);
   let f=0;for(let a=0;a<7;a++)for(let b=0;b<7;b++)for(let c=0;c<7;c++)f+=FRUIT_W[a]*FRUIT_W[b]*FRUIT_W[c]/1e6*fruitEval([a,b,c]);out.fruit=f;
   Object.assign(out,G3.rtp());Object.assign(out,G4.rtp());
   return out;
 }
-module.exports={GAMES,start,action,pub,rtp,minesMult,towerMult,towerProb,hiloProb,diceMult,KENO,WHEEL,WHEEL_SEG,FRUIT_W,FRUIT_TRI,SCRATCH_SYMS,MINE_OPTIONS,TOWER,FLOORS,RANKS,EDGE,MAXX};
+module.exports={GAMES,start,action,pub,rtp,minesMult,towerMult,towerProb,KENO,FRUIT_W,FRUIT_TRI,SCRATCH_SYMS,MINE_OPTIONS,TOWER,FLOORS,EDGE,MAXX};

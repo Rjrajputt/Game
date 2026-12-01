@@ -15,6 +15,10 @@ CREATE UNIQUE INDEX IF NOT EXISTS seller_orders_tx ON seller_orders(txid) WHERE 
 CREATE INDEX IF NOT EXISTS seller_orders_u ON seller_orders(user_id,id DESC);
 CREATE TABLE IF NOT EXISTS seller_sends(id INTEGER PRIMARY KEY AUTOINCREMENT,seller_id INTEGER NOT NULL,to_user INTEGER NOT NULL,amount INTEGER NOT NULL,created INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS seller_sends_s ON seller_sends(seller_id,id DESC);`);
+  { const cols = db.prepare('PRAGMA table_info(seller_orders)').all().map(c => c.name);   /* v66: payment screenshot */
+    if (!cols.includes('shot')) db.exec('ALTER TABLE seller_orders ADD COLUMN shot TEXT');
+    if (!cols.includes('shot_hash')) db.exec('ALTER TABLE seller_orders ADD COLUMN shot_hash TEXT');
+    db.exec('CREATE UNIQUE INDEX IF NOT EXISTS seller_orders_shot ON seller_orders(shot_hash) WHERE shot_hash IS NOT NULL'); }
   const getSet = (k, d = '') => { const r = db.prepare('SELECT value FROM settings WHERE key=?').get(k); return r ? r.value : d; };
   const putSet = (k, v) => db.prepare('INSERT INTO settings VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').run(k, String(v));
   const audit = (actor, target, action, detail) => db.prepare('INSERT INTO audit(actor,target,action,detail,created) VALUES(?,?,?,?,?)').run(actor, target, action, String(detail).slice(0, 500), Date.now());
@@ -24,7 +28,7 @@ CREATE INDEX IF NOT EXISTS seller_sends_s ON seller_sends(seller_id,id DESC);`);
   const need = req => { if (req.user.role !== 'player') fail('Use a player account.'); const s = sellerOf(req.user.id); if (!s) fail('You are not an approved chips seller.', 403); return s; };
   const needActive = req => { const s = need(req); if (!s.active) fail('Your seller account is switched off. Contact the owner.', 403); return s; };
   const usdtText = units => (units / 1e6).toFixed(2);
-  const pubOrder = o => ({ id: o.id, vc: o.vc, bonus: o.bonus, usdt: usdtText(o.usdt_units), rate: o.rate, status: o.status, txid: o.txid, note: o.note || '', created: o.created, expires: o.expires });
+  const pubOrder = o => ({ id: o.id, vc: o.vc, bonus: o.bonus, usdt: usdtText(o.usdt_units), rate: o.rate, status: o.status, txid: o.txid, shot: o.shot || null, note: o.note || '', created: o.created, expires: o.expires });
 
   /* ---------- payment check is MANUAL: the owner looks at the wallet and presses Approve ---------- */
   const credit = (o, actor, note) => db.transaction(() => {
@@ -41,7 +45,7 @@ CREATE INDEX IF NOT EXISTS seller_sends_s ON seller_sends(seller_id,id DESC);`);
     if (req.user.role !== 'player') return res.json({ seller: false });
     const s = sellerOf(req.user.id); if (!s) return res.json({ seller: false });
     const c = cfg();
-    res.json({ seller: true, active: !!s.active, stock: s.stock, orders: s.orders, packs: PACKS, bonus: c.bonus, rate: c.rate, minutes: c.minutes, address: c.address, min: 1000, max: 1000000,
+    res.json({ seller: true, active: !!s.active, stock: s.stock, orders: s.orders, packs: PACKS, bonus: c.bonus, rate: c.rate, minutes: c.minutes, address: c.address, help: getSet('owner_whatsapp', DEFAULT_WA), min: 1000, max: 1000000,
       history: db.prepare('SELECT * FROM seller_orders WHERE user_id=? ORDER BY id DESC LIMIT 20').all(s.user_id).map(pubOrder),
       sends: db.prepare('SELECT d.id,d.amount,d.created,u.uid,u.name FROM seller_sends d JOIN users u ON u.id=d.to_user WHERE d.seller_id=? ORDER BY d.id DESC LIMIT 60').all(s.user_id) });
   });
@@ -58,31 +62,43 @@ CREATE INDEX IF NOT EXISTS seller_sends_s ON seller_sends(seller_id,id DESC);`);
     if (!o) fail('Order not found.', 404);
     if (o.status !== 'awaiting') fail('This order was already submitted (' + o.status + ').', 409);
     if (Date.now() > o.expires + 30 * 60000) { db.prepare("UPDATE seller_orders SET status='expired',resolved=? WHERE id=?").run(Date.now(), o.id); fail('This quote has expired. Create a new order.', 410); }
-    const txid = String(req.body.txid || '').trim().toLowerCase();
-    if (!/^[0-9a-f]{64}$/.test(txid)) fail('A TXID is 64 letters and numbers. Copy it from your wallet or exchange.');
-    try { db.prepare("UPDATE seller_orders SET txid=?,status='review',note='Waiting for the owner to check the payment' WHERE id=?").run(txid, o.id); }
-    catch (e) { if (/UNIQUE/.test(String(e.message))) fail('This TXID was already used for an order.', 409); throw e; }
-    audit(s.user_id, s.user_id, 'seller_txid', JSON.stringify({ id: o.id }));
+    let txid = String(req.body.txid || '').trim().toLowerCase().replace(/^.*\/transaction\//, '').replace(/[?#].*$/, '');   /* a pasted Tronscan link works too */
+    const shotId = typeof req.body.shot === 'string' && req.body.shot ? req.body.shot : null;
+    let shot = null, hash = null;
+    if (shotId) {
+      const f = app.locals.supportFile && app.locals.supportFile(shotId);
+      if (!f || f.row.user_id !== s.user_id) fail('The screenshot was not found. Add it again.', 400);
+      hash = require('crypto').createHash('sha256').update(await require('fs').promises.readFile(f.path)).digest('hex'); shot = shotId;
+    }
+    if (txid && !/^[0-9a-f]{64}$/.test(txid)) {
+      if (shot) txid = '';   /* the screenshot is enough */
+      else if (String(req.body.txid || '').trim() === o.address) fail('That is the wallet address, not the TXID. Add a screenshot of your payment instead. It is easier.');
+      else fail('A TXID is 64 letters and numbers. Or just add a screenshot of your payment.');
+    }
+    if (!txid && !shot) fail('Add a screenshot of your payment, or paste the TXID.');
+    try { db.prepare("UPDATE seller_orders SET txid=?,shot=?,shot_hash=?,status='review',note=? WHERE id=?").run(txid || null, shot, hash, shot ? 'Waiting for the owner to check the payment · screenshot attached' : 'Waiting for the owner to check the payment', o.id); }
+    catch (e) { if (/UNIQUE/.test(String(e.message))) fail(/shot/.test(String(e.message)) ? 'This screenshot was already used for another order.' : 'This TXID was already used for an order.', 409); throw e; }
+    audit(s.user_id, s.user_id, 'seller_txid', JSON.stringify({ id: o.id, shot: !!shot }));
     res.json({ ok: true, order: pubOrder(db.prepare('SELECT * FROM seller_orders WHERE id=?').get(o.id)) });
   }));
   app.get('/api/seller/lookup', auth, (req, res) => {
     needActive(req); const uid = Number(req.query.uid);
-    const u = Number.isInteger(uid) ? db.prepare("SELECT uid,name FROM users WHERE uid=? AND role='player' AND suspended=0").get(uid) : null;
+    const u = Number.isInteger(uid) ? db.prepare("SELECT id,uid,name FROM users WHERE uid=? AND role='player' AND suspended=0").get(uid) : null;
     if (!u) return res.status(404).json({ error: 'No player has this ID.' });
-    res.json({ uid: u.uid, name: u.name });
+    res.json({ uid: u.uid, name: u.name, self: u.id === req.user.id });
   });
   app.post('/api/seller/send', auth, mutation('ssend', req => {
     const s = needActive(req), amount = req.body.amount, uid = req.body.uid;
     if (!Number.isInteger(amount) || amount < 100 || amount > 1000000) fail('Send between 100 and 1,000,000 VC.');
     const to = db.prepare("SELECT id,uid,name FROM users WHERE uid=? AND role='player' AND suspended=0").get(uid);
     if (!to) fail('No player has this ID.', 404);
-    if (to.id === s.user_id) fail('You cannot send chips to yourself.');
     const r = db.prepare('UPDATE sellers SET stock=stock-?,orders=orders+1,sold=sold+? WHERE user_id=? AND active=1 AND stock>=?').run(amount, amount, s.user_id, amount);
     if (!r.changes) fail('Not enough chips in your stock.', 409);
     const balance = ledger(to.id, amount, 'seller_recv', null, s.user_id, 'Chips from seller ' + s.uid);
     wallet().addWager(db, to.id, amount);
     db.prepare('UPDATE users SET dep_total=dep_total+?,can_play=1 WHERE id=?').run(amount, to.id);
-    db.prepare('INSERT INTO seller_sends(seller_id,to_user,amount,created) VALUES(?,?,?,?)').run(s.user_id, to.id, amount, Date.now());
+    const sendId = db.prepare('INSERT INTO seller_sends(seller_id,to_user,amount,created) VALUES(?,?,?,?)').run(s.user_id, to.id, amount, Date.now()).lastInsertRowid;
+    if (app.locals.awardScratch) app.locals.awardScratch(to.id, amount, 's' + sendId);       /* scratch cards for every recharge, also when the seller sends to their own account */
     audit(s.user_id, to.id, 'seller_send', JSON.stringify({ amount }));
     return { ok: true, stock: sellerOf(s.user_id).stock, to: { uid: to.uid, name: to.name } };
   }));

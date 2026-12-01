@@ -7,7 +7,7 @@ const TABLES={
 const ORDER=[0,1,8,9,2,3,4,5],PAYSYM=ORDER;
 const LINES=[[1,1,1,1,1],[0,0,0,0,0],[2,2,2,2,2],[0,1,2,1,0],[2,1,0,1,2],[0,0,1,2,2],[2,2,1,0,0],[1,0,1,2,1],[1,2,1,0,1]];
 const BASEW=[14,13,12,10,8,6,4,2.5];           // weights of ORDER symbols, lowest to highest
-function weights(t,wild=3,scat=+process.env.SCAT||5){const w=new Array(11).fill(0);const raw=ORDER.map((s,i)=>BASEW[i]*Math.pow(t,i)),sum=raw.reduce((a,b)=>a+b,0),room=64-wild-scat;ORDER.forEach((s,i)=>w[s]=raw[i]/sum*room);w[6]=wild;w[7]=scat;return w}
+function weights(t,wild=3,scat=+process.env.SCAT||3.6){const w=new Array(11).fill(0);const raw=ORDER.map((s,i)=>BASEW[i]*Math.pow(t,i)),sum=raw.reduce((a,b)=>a+b,0),room=64-wild-scat;ORDER.forEach((s,i)=>w[s]=raw[i]/sum*room);w[6]=wild;w[7]=scat;return w}
 function lineEV(dists,pay){ // dists: 5 arrays over ids 0..9, returns expected line pay in line-stakes
   const ids=[0,1,2,3,4,5,6,7,8,9];let ev=0;const cur=new Array(5);
   (function rec(c,p){
@@ -22,17 +22,18 @@ function runDist(ps,block){ // longest run of consecutive FREE reels: returns P(
   for(let m=0;m<32;m++){let p=1,run=0,best=0;for(let r=0;r<5;r++){const has=(m>>r)&1,qq=r===block?0:q;p*=has?qq:1-qq;if(has){run++;if(run>best)best=run}else run=0}d[best]+=p}
   return d;
 }
-const award=k=>k>=5?12:k===4?8:k===3?5:0;
+const award=k=>k>=5?15:k===4?10:k===3?5:0;
+const KEEP=+process.env.KEEP||1/5;                                       /* retrigger inside free spins happens only 1 time in 5 (engine RETRIG_ODDS) */
 function rtp(w,pay,{walk,wheel}){
   const tot=w.reduce((a,b)=>a+b,0),p=w.map(x=>x/tot),ps=p[7];
   const norm=Array(5).fill(p);
   const L0=9*lineEV(norm,pay)/9;                      // 9 lines, each pays pay/9 of the bet; sum of 9 lines * (1/9) => lineEV per line * 9/9
   const aw=(block)=>{const d=runDist(ps,block);let a=0,w3=0;d.forEach((q,k)=>{a+=q*award(k);if(k>=3)w3+=q});return [a,w3]};
   const [A0,W0]=aw(-1);
-  let Lf=L0,Af=A0,Wf=W0*(wheel?5:0);
+  let Lf=L0,Af=A0*KEEP,Wf=W0*(wheel?5:0)*KEEP;
   if(walk){
     let ls=0,aa=0,ww=0;for(let e=0;e<5;e++){const d=norm.slice();d[e]=p.map((_,i)=>i===6?1:0);ls+=lineEV(d,pay);const [a12,w12]=aw(e);aa+=a12;ww+=w12}
-    Lf=ls/5;Af=aa/5;Wf=(ww/5)*(wheel?5:0);
+    Lf=ls/5;Af=(aa/5)*KEEP;Wf=(ww/5)*(wheel?5:0)*KEEP;
   }
   const V=(Lf+Wf)/(1-Af);
   return {rtp:L0+(wheel?W0*5:0)+A0*V,base:L0,pFree:A0};
@@ -44,13 +45,13 @@ function tune(style,opt,target){
 module.exports={TABLES,ORDER,weights,rtp,tune};
 if(require.main===module){
   const T=+process.env.TARGET||.895;
-  for(const [g,style,opt] of [['dragon','bull',{walk:false,wheel:false}],['safari','bull',{walk:true,wheel:true}],['egypt','cat',{walk:true,wheel:true}],['forest','cat',{walk:false,wheel:false}],['buffalo','cat',{walk:false,wheel:false}]]){
+  for(const [g,style,opt] of [['dragon','bull',{walk:false,wheel:false}],['safari','bull',{walk:true,wheel:false}],['egypt','cat',{walk:true,wheel:false}],['forest','cat',{walk:false,wheel:false}],['buffalo','cat',{walk:false,wheel:false}]]){
     const r=tune(style,opt,T);console.log(g,style,'wild='+r.wild.toFixed(4),'rtp='+r.rtp.toFixed(4),'lines='+r.base.toFixed(4),'pFree='+r.pFree.toFixed(4),'W='+JSON.stringify(r.w.map(x=>Math.round(x*100)/100)));
   }
 }
 if(require.main===module&&process.argv.includes('--emit')){
   const T=+process.env.TARGET||.895,TB=+process.env.TARGET_BUF||.89;
-  const cfg={dragon:['bull',{walk:false,wheel:false},T],safari:['bull',{walk:true,wheel:true},T],egypt:['cat',{walk:true,wheel:true},T],forest:['cat',{walk:false,wheel:false},T],buffalo:['cat',{walk:false,wheel:false},TB]};
+  const cfg={dragon:['bull',{walk:false,wheel:false},T],safari:['bull',{walk:true,wheel:false},T],egypt:['cat',{walk:true,wheel:false},T],forest:['cat',{walk:false,wheel:false},T],buffalo:['cat',{walk:false,wheel:false},TB]};
   const out={};
   for(const g in cfg){const [st,opt,tg]=cfg[g];const r=tune(st,opt,tg);const w=r.w.map(x=>Math.round(x*100));w[0]+=6400-w.reduce((a,b)=>a+b,0);out[g]=w}
   out.tiger=out.dragon;

@@ -1,4 +1,5 @@
 'use strict';
+process.env.REQUIRE_BINDING=process.env.REQUIRE_BINDING||'1';
 /* v53: a friend who clicks an invite link and then installs/opens the app is added to the inviter's team; chips store layout; team count. Run: node tests/v53.js */
 const assert=require('node:assert/strict'),fs=require('fs'),path=require('path'),{spawn,spawnSync}=require('child_process'),{randomUUID}=require('crypto'),Database=require('better-sqlite3');
 const root=path.resolve(__dirname,'..'),file=path.join(root,'.cache','v53.sqlite');fs.mkdirSync(path.dirname(file),{recursive:true});for(const x of [file,file+'-wal',file+'-shm'])try{fs.unlinkSync(x)}catch{}

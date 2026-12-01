@@ -1,3 +1,4 @@
+process.env.REQUIRE_BINDING=process.env.REQUIRE_BINDING||'1';
 // v49: commission withdraw has no transaction password; Urdu dictionary is consistent
 const fs=require('fs'),assert=require('assert');let pass=0;const ok=(c,m)=>{assert(c,m);pass++;console.log('ok -',m)};
 const src=fs.readFileSync(__dirname+'/../public/i18n-ur.js','utf8');

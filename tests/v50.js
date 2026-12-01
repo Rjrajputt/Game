@@ -1,3 +1,4 @@
+process.env.REQUIRE_BINDING=process.env.REQUIRE_BINDING||'1';
 // v50: no 24 h wait; the game is closed to every browser (app only); minified assets are served safely
 const {spawn,spawnSync}=require('child_process'),path=require('path'),fs=require('fs'),assert=require('assert'),zlib=require('zlib'),http=require('http');
 const root=path.join(__dirname,'..'),PORT=3150,KEY='testappkey-0123456789abcdef',file='/tmp/v50-'+Date.now()+'.sqlite';

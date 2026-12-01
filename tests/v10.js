@@ -1,4 +1,5 @@
 'use strict';
+process.env.REQUIRE_BINDING=process.env.REQUIRE_BINDING||'1';
 /* v11: bet lists, email verification (fake Brevo + fake Gmail SMTP), forgot password by email code, lockout, CNIC rules, support chat */
 const assert=require('node:assert/strict'),fs=require('fs'),path=require('path'),{spawn,spawnSync}=require('child_process'),{randomUUID}=require('crypto'),Database=require('better-sqlite3');
 const root=path.resolve(__dirname,'..'),file=path.join(root,'.cache','v10.sqlite');fs.mkdirSync(path.dirname(file),{recursive:true});

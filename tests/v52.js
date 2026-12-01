@@ -1,3 +1,4 @@
+process.env.REQUIRE_BINDING=process.env.REQUIRE_BINDING||'1';
 // v52: the seller's WhatsApp button opens WhatsApp itself with a ready message (no share sheet)
 const fs=require('fs'),assert=require('assert');let pass=0;const ok=(c,m)=>{assert(c,m);pass++;console.log('ok -',m)};
 const ui=fs.readFileSync(__dirname+'/../public/seller-ui.js','utf8'),pg=fs.readFileSync(__dirname+'/../public/pages.js','utf8');

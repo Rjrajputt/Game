@@ -273,6 +273,7 @@ try {
   app.get('/api/agent', auth, (req, res) => {
     playerOnly(req); const c = config(), u = user(req.user.id), now = Date.now(), t0 = dayStart(dayKey(now));
     const ex = db.prepare('SELECT mobile,mobile_verified,ref_joined FROM users WHERE id=?').get(u.id);
+    if (process.env.REQUIRE_BINDING !== '1' && !(ex.ref_joined > 0)) { db.prepare('UPDATE users SET ref_joined=? WHERE id=?').run(now, u.id); ex.ref_joined = now; }   /* v54: Refer & Earn opens by itself */
     const members = db.prepare('SELECT m.id,m.uid,m.name,m.mobile,m.mobile_verified,m.created,m.dep_total,(SELECT MAX(created) FROM ledger WHERE user_id=m.id) last FROM users m WHERE m.referrer=? ORDER BY m.id DESC LIMIT 300').all(u.id);
     const agents = db.prepare(`SELECT m.uid,m.mobile,m.mobile_verified,
         (SELECT COUNT(*) FROM users x WHERE x.referrer=m.id) total,(SELECT COUNT(*) FROM users x WHERE x.referrer=m.id AND x.created>=?) today,
@@ -290,7 +291,7 @@ try {
     res.json({
       code: u.uid, stored: u.commission, earned: earnedBet + earnedLegacy, shareUrl: c.share_url, minDeposit: c.ref_min_dep,
       rates: { l1: c.ref_l1_bp / 100, l2: c.ref_l2_bp / 100 },
-      gate: { mobile: ex.mobile ? ex.mobile.slice(0, 4) + '•••••' + ex.mobile.slice(-3) : '', hasMobile: !!ex.mobile, verified: ex.mobile_verified > 0, joined: ex.ref_joined > 0 },
+      gate: { mobile: ex.mobile ? ex.mobile.slice(0, 4) + '•••••' + ex.mobile.slice(-3) : '', hasMobile: !!ex.mobile, verified: process.env.REQUIRE_BINDING !== '1' ? true : ex.mobile_verified > 0, joined: ex.ref_joined > 0 },
       today: { commission: todayRow.com, bet: todayRow.bet },
       members: members.map(m => ({ uid: m.uid, name: m.name, phone: mob(m), joined: m.created, valid: m.dep_total >= c.ref_min_dep, deposited: m.dep_total, active: !!(m.last && m.last >= now - 7 * 86400000), last: m.last || m.created })),
       agents: agents.map(a => ({ uid: a.uid, phone: mob(a), total: a.total, today: a.today, recharge: a.recharge, rechargeToday: a.rechargeToday })),
@@ -341,6 +342,7 @@ try {
       const c = config(); ledger(r.user_id, r.amount, 'deposit', null, req.user.id, 'Deposit #' + r.id + (note ? ' · ' + note : ''));
       module.exports.addWager(db, r.user_id, r.amount);
       db.prepare('UPDATE users SET dep_total=dep_total+?,can_play=1 WHERE id=?').run(r.amount, r.user_id);
+      if (app.locals.awardScratch) app.locals.awardScratch(r.user_id, r.amount, 'd' + r.id);       /* v61: scratch cards for the recharge */
       /* v45: no commission on deposits any more; only bet commission is paid (see ledger.betHook) */
     }
     if (r.kind === 'withdraw' && !approve) refund(r, req.user.id, 'Rejected request #' + r.id);

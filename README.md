@@ -15,7 +15,7 @@ This is a limited-group pilot, not a commercial gambling system, independently c
 | Game | Included mechanics |
 |---|---|
 | Dragon's Vault | 5×3 reels, 9 fixed paylines, substituting wilds, scatter-awarded stored free spins |
-| Savannah Gold | 5×3 reels, 9 paylines, stored free spins, moving full-reel wilds during free spins, server-selected bonus wheel |
+| Savannah Gold | 5×3 reels, 9 paylines, stored free spins, moving full-reel wilds during free spins |
 | Sitara Blackjack | Single deck each hand, hit/stand/double, soft aces, natural blackjack, dealer stands on all 17s |
 | Trio Royale | Instant 3-card comparison against a computer house; NOT a full multiplayer Teen Patti implementation |
 | Chicken Crossing | 12 independent risk steps, three difficulty settings, manual collection |
